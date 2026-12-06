@@ -5,28 +5,29 @@ const app=fs.readFileSync('app.js','utf8');
 const elements=new Map();
 class El {
   constructor(id=''){this.id=id;this.dataset={};this.value=id==='session-minutes'?'20':'';this.textContent='';this._html='';this.className='';this.hidden=false;this.listeners={};this.children=[];this.checked=false;this.classList={add(){},remove(){},toggle(){}};}
-  set innerHTML(value){this._html=String(value);if(this.id==='year-roadmap'){this.children=[];for(const match of this._html.matchAll(/data-select-month=\"(\d+)\"/g)){const el=new El();el.dataset.month=match[1];el.dataset.selectMonth=match[1];el.listeners={};el.addEventListener=El.prototype.addEventListener;this.children.push(el)}allSelectors['[data-select-month]']=this.children;}if(this.id==='plan-grid'){this.children=[];for(const match of this._html.matchAll(/data-toggle-day=\"(\d+)\"/g)){const el=new El();el.dataset.toggleDay=match[1];this.children.push(el)}allSelectors['[data-toggle-day]']=this.children;}for(const match of this._html.matchAll(/id="([^"]+)"/g)){const el=get(match[1]);if(match[1]==='transcript-details')el.hidden=true;}const copy=this._html.match(/<div class="transcript-copy">([\s\S]*?)<\/div>/);if(copy)get('transcript-details .transcript-copy').textContent=copy[1];}
+  set innerHTML(value){this._html=String(value);if(this.id==='audio-tools'){for(const match of this._html.matchAll(/id="([^"]+)"/g))get(match[1]);allSelectors['[data-listen-section]']=Array.from(this._html.matchAll(/data-listen-section="(\d+)"/g),m=>{const e=new El();e.dataset.listenSection=m[1];return e});allSelectors['[data-listen-answer]']=Array.from(this._html.matchAll(/data-listen-answer="(\d+)"/g),m=>{const e=get(`listen-answer-${m[1]}`);e.dataset.listenAnswer=m[1];return e});}if(this.id==='writing-tools'){for(const match of this._html.matchAll(/id="([^"]+)"/g))get(match[1]);get('writing-task-picker')._html=this._html.match(/<div class="writing-task-picker" id="writing-task-picker">([\s\S]*?)<\/div>/)?.[1]||'';get('writing-task-picker').innerHTML=get('writing-task-picker')._html;allSelectors['[data-writing-view]']=Array.from(this._html.matchAll(/data-writing-view="([^"]+)"/g),m=>{const e=new El();e.dataset.writingView=m[1];return e});allSelectors['[data-writing-task]']=Array.from(this._html.matchAll(/data-writing-task="([^"]+)"/g),m=>{const e=new El();e.dataset.writingTask=m[1];return e});allSelectors['[data-writing-draft]']=Array.from(this._html.matchAll(/data-writing-draft="([^"]+)"/g),m=>{const e=get(`essay-${m[1]}`);e.dataset.writingDraft=m[1];e.parentElement={querySelector:()=>null};return e});}if(this.id==='year-roadmap'){this.children=[];for(const match of this._html.matchAll(/data-select-month=\"(\d+)\"/g)){const el=new El();el.dataset.month=match[1];el.dataset.selectMonth=match[1];el.listeners={};el.addEventListener=El.prototype.addEventListener;this.children.push(el)}allSelectors['[data-select-month]']=this.children;}if(this.id==='plan-grid'){this.children=[];for(const match of this._html.matchAll(/data-toggle-day=\"(\d+)\"/g)){const el=new El();el.dataset.toggleDay=match[1];this.children.push(el)}allSelectors['[data-toggle-day]']=this.children;}for(const match of this._html.matchAll(/id="([^"]+)"/g)){const el=get(match[1]);if(match[1]==='transcript-details')el.hidden=true;}const copy=this._html.match(/<div class="transcript-copy">([\s\S]*?)<\/div>/);if(copy)get('transcript-details .transcript-copy').textContent=copy[1];}
   get innerHTML(){return this._html;}
   addEventListener(type,fn){this.listeners[type]=fn;}
   querySelectorAll(){return [];}
   querySelector(selector){return get(selector.startsWith('#')?selector.slice(1):selector);}
+  closest(selector){return selector==='[data-select-month]'&&this.dataset.selectMonth?this:null;}
   click(){this.listeners.click?.({target:this});}
   remove(){}
   appendChild(node){this.children.push(node);}
   setAttribute(){}
 }
 const get=id=>{if(!elements.has(id))elements.set(id,new El(id));return elements.get(id);};
-get('plan-grid');get('year-roadmap');get('plan-current-focus');get('plan-month-select').value='1';get('plan-month-progress');get('band-score-result');
+get('plan-grid');get('audio-tools');get('writing-tools');get('writing-prompt');get('writing-task-picker');get('writing-timer-display');get('writing-selfcheck');get('year-roadmap');get('plan-current-focus');get('plan-month-select').value='1';get('plan-month-progress');get('band-score-result');
 const pages=['home','plan','practice','progress'].map(p=>{const e=get(`page-${p}`);e.id=`page-${p}`;return e;});
 const nav=['home','plan','practice','progress'].map(p=>{const e=new El();e.dataset.page=p;return e;});
 const skills=['reading','listening','writing','speaking'].map(s=>{const e=new El();e.dataset.skill=s;return e;});
-const planGrid=get('plan-grid');const scoreSelects=[8,8,7,7].map((score,i)=>{const el=new El();el.dataset.band=['listening','reading','writing','speaking'][i];el.value=String(score);return el});const allSelectors={'.page':pages,'.nav-item':nav,'[data-go]':[] ,'.skill-tab':skills,'[data-toggle-day]':planGrid.children,'[data-select-month]':get('year-roadmap').children,'[data-band]':scoreSelects};
+const planGrid=get('plan-grid');get('check-answer');get('next-question');get('question-content');const scoreSelects=[8,8,7,7].map((score,i)=>{const el=new El();el.dataset.band=['listening','reading','writing','speaking'][i];el.value=String(score);return el});const allSelectors={'.page':pages,'.nav-item':nav,'[data-go]':[] ,'.skill-tab':skills,'[data-toggle-day]':planGrid.children,'[data-select-month]':get('year-roadmap').children,'[data-band]':scoreSelects,'[data-writing-view]':[],'[data-writing-task]':[],'[data-writing-draft]':[],'[data-writing-check]':[],'[data-listen-section]':[],'[data-listen-answer]':[]};
 const document={querySelector(sel){return sel.startsWith('#')?get(sel.slice(1)):null;},querySelectorAll(sel){return allSelectors[sel]||[];},createElement(){return new El();},body:new El('body')};
 get('page-title').textContent='学习总览';
-const local={};const store={getItem:k=>local[k]??null,setItem:(k,v)=>{local[k]=v;}};
+const local={'ielts-prep-studio-v1':'{}'};const store={getItem:k=>local[k]??null,setItem:(k,v)=>{local[k]=v;}};
 const spoken=[];const speechSynthesis={cancel(){},speak(utterance){spoken.push(utterance);}};
 class SpeechSynthesisUtterance{constructor(text){this.text=text;this.lang='';}}
-const context={document,localStorage:store,window:{scrollTo(){},addEventListener(){},speechSynthesis,SpeechSynthesisUtterance},SpeechSynthesisUtterance,Date,Intl,Math,JSON,Array,String,Number,Blob:class{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},setTimeout:()=>0,clearTimeout(){},confirm:()=>true,console};
+const context={document,localStorage:store,window:{scrollTo(){},addEventListener(){},speechSynthesis,SpeechSynthesisUtterance},SpeechSynthesisUtterance,Date,Intl,Math,JSON,Array,String,Number,Blob:class{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>1,clearInterval(){},confirm:()=>true,console};
 vm.runInNewContext(app,context,{timeout:1000});
 
 
@@ -36,9 +37,17 @@ assert(get('week-minutes').innerHTML.startsWith('0'),'空记录时本周练习�
 assert(get('question-title').textContent.includes('城市绿地'),'默认展示阅读题');
 get('check-answer').click();assert(get('toast').textContent==='先选择一个答案','空答案给出校验提示');
 skills.find(x=>x.dataset.skill==='writing').click();
-assert(get('question-title').textContent.includes('Task 2'),'切换写作题成功');
-get('free-response').value='I agree because public transport is useful for people.';get('check-answer').click();
-assert(get('feedback').textContent.includes('自检'),'写作提示支持自评反馈');
+assert(get('writing-tools').innerHTML.includes('Task 1')&&get('writing-tools').innerHTML.includes('60 分钟'),'写作练习展示 Task 1/Task 2 及完整限时模式');
+
+assert(get('writing-tools').innerHTML.includes('最低字数参考：250 词'),'Task 2 显示 250 词最低字数参考');
+allSelectors['[data-writing-task]'].find(x=>x.dataset.writingTask==='academic1').click();
+assert(get('writing-tools').innerHTML.includes('最低字数参考：150 词'),'Task 1 显示 150 词最低字数参考');
+get('essay-academic1').value='Overall, public transport use increased over the period.';get('essay-academic1').listeners.input();assert(JSON.parse(local['ielts-writing-drafts-v1']).academic1.includes('Overall'),'写作草稿输入后自动保存在本机');
+allSelectors['[data-writing-view]'].find(x=>x.dataset.writingView==='full').click();assert(get('writing-tools').innerHTML.includes('essay-academic1')&&get('writing-tools').innerHTML.includes('essay-task2'),'完整模拟模式同时提供两项草稿区');
+get('writing-start').click();assert(get('writing-timer-display').textContent.includes('计时中'),'写作计时器可启动');get('writing-stop').click();assert(get('writing-timer-display').textContent.includes('已暂停'),'写作计时器可暂停');
+get('writing-track').value='general';get('writing-track').listeners.change({target:get('writing-track')});assert(get('writing-tools').innerHTML.includes('General Training Task 1'),'可切换 General Training 书信题型');
+
+
 get('session-minutes').value='25';get('session-note').value='<script>note</script>';get('save-session').click();
 const saved=JSON.parse(local['ielts-prep-studio-v1']);
 assert(saved.sessions.length===1&&saved.sessions[0].minutes===25&&saved.sessions[0].skill==='writing','练习记录正确写入本地存储');
@@ -63,6 +72,11 @@ assert(get('audio-tools').innerHTML.includes('play-audio'),'听力题提供朗�
 get('play-audio').click();assert(spoken.length===1&&spoken[0].lang==='en-GB','播放调用本机英语语音合成');
 get('toggle-transcript').click();
 assert(!get('transcript-details').hidden&&get('transcript-details .transcript-copy').textContent.includes('photography class'),'听力脚本可按需展开核对');
+get('listen-mode-select').value='cambridge';get('listen-mode-select').listeners.change({target:get('listen-mode-select')});
+assert(get('audio-tools').innerHTML.includes('第 40 题作答')&&get('audio-tools').innerHTML.includes('Section 4'),'Cambridge 伴练生成四节四十题答题卡');
+assert(get('audio-tools').innerHTML.includes('不提供、上传或复制真题音频'),'明确要求使用自有正版材料，应用不复制真题');
+get('cambridge-key').value=Array(40).fill('A').join(',');get('cambridge-book').value='Cambridge IELTS 18';get('cambridge-test').value='Test 2';
+allSelectors['[data-listen-answer]'].forEach(input=>{input.value='B'});get('listen-check-key').click();assert(get('listen-result').textContent.includes('匹配 0/40'),'Cambridge 答案核对使用本地题号答题卡/答案 key');
 skills.find(x=>x.dataset.skill==='speaking').click();
 assert(!get('speaking-tools').hidden&&get('speech-start'),'口语练习界面可初始化');
 const sample='I am agree with this idea. People is happy because cities are safer. Yesterday I go to a shop. I enjoy this very much.';

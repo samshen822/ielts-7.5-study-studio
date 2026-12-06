@@ -76,3 +76,23 @@ scripts/browser-test.js    交互、本地存储与注入防护测试
 路线按学习基础分为：第 1–3 月从发音、基础句法、生活词汇和短句起步；第 4–6 月提升通用听读、词汇、段落和学术衔接；第 7–9 月熟悉 IELTS 题型与计时练习；第 10–12 月依据模考薄弱项强化并稳定表现。进入下一阶段前先检查路线图所列阶段门槛。此路线不等于对「零基础一年达 Overall 7.5」的保证；真实进度取决于起点、每周时间、学习质量和反馈条件。
 
 评分解释依据：<https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail>、<https://ielts.org/cdn/Guides/ielts-writing-band-descriptors.pdf>、<https://ielts.org/cdn/ielts-guides/ielts-speaking-band-descriptors.pdf>。官方说明 overall 为四科平均并取最近半分，Writing Task 2 权重高于 Task 1；具体单项门槛以申请机构要求为准。
+
+## 听力：Cambridge IELTS 自有材料伴练
+
+练习中心 → 听力 →「自有 Cambridge IELTS 音频伴练」可为完整 40 题或单个 Section 打开答题卡，分为 4 部分，每节 10 题；记录书册/Test、填答案、限时约 30 分钟，并可把自己手中书籍的答案 key 粘贴后在本机逐题比对。官方 IELTS Listening 包含日常社交与教育培训场景，题型包括多选、匹配、地图/图表标注、表格/笔记/流程图补全、句子完成及短答。使用本人合法取得的 Cambridge IELTS 书和配套音频：本站不提供真题、音频或答案，不上传材料；答案对照只是字符串匹配，不会检查真题或预测 band。练习器不会控制原书音频，也不能取代正式考试单次播放、当场读题等条件。
+
+## 写作：Task 1/Task 2 计时工作台
+
+练习中心 → 写作可切换 Academic 或 General Training；Academic 提供图表、地图/流程类原创 Task 1，以及 Task 2；General Training 提供原创书信 Task 1 及 Task 2。单任务建议时长分别为 20/40 分钟，也可选完整 60 分钟模拟；最低字数提示分别为 150/250 词。草稿按任务自动保存在当前浏览器，可自检、暂停/重置计时及导出 `.txt`；应用不自动评分/批改，字数提示不保证分数。官方说明 Writing 两个任务都必须完成、Task 2 权重为 Task 1 两倍，Task 1 大约 20 分钟且至少 150 词、Task 2 大约 40 分钟且至少 250 词。不同 Task 1 和不同考试类型要求不一样，请以题目为准。
+
+以上新增题目均为原创模拟，不是 Cambridge/IELTS 真题；官方格式参考：[IELTS Listening](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-listening)、[IELTS Academic Writing](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-writing)。
+
+## 听力：Cambridge IELTS 自有材料伴练
+
+练习中心 → 听力 →「自有 Cambridge IELTS 音频伴练」可为完整 40 题或单个 Section 打开答题卡，分为 4 部分，每节 10 题；记录书册/Test、填答案、限时约 30 分钟，并可把自己手中书籍的答案 key 粘贴后在本机逐题比对。官方 IELTS Listening 包含日常社交与教育培训场景，题型包括多选、匹配、地图/图表标注、表格/笔记/流程图补全、句子完成及短答。使用本人合法取得的 Cambridge IELTS 书和配套音频：本站不提供真题、音频或答案，不上传材料；答案对照只是字符串匹配，不会检查真题或预测 band。练习器不会控制原书音频，也不能取代正式考试单次播放、当场读题等条件。
+
+## 写作：Task 1/Task 2 计时工作台
+
+练习中心 → 写作可切换 Academic 或 General Training；Academic 提供图表、地图/流程类原创 Task 1，以及 Task 2；General Training 提供原创书信 Task 1 及 Task 2。单任务建议时长分别为 20/40 分钟，也可选完整 60 分钟模拟；最低字数提示分别为 150/250 词。草稿按任务自动保存在当前浏览器，可自检、暂停/重置计时及导出 `.txt`；应用不自动评分/批改，字数提示不保证分数。官方说明 Writing 两个任务都必须完成、Task 2 权重为 Task 1 两倍，Task 1 大约 20 分钟且至少 150 词、Task 2 大约 40 分钟且至少 250 词。不同 Task 1 和不同考试类型要求不一样，请以题目为准。
+
+以上新增题目均为原创模拟，不是 Cambridge/IELTS 真题；官方格式参考：[IELTS Listening](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-listening)、[IELTS Academic Writing](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-writing)。
