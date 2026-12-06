@@ -52,7 +52,7 @@ async function run() {
   await page.goto(baseURL,{waitUntil:'domcontentloaded'});
   await waitStorageReady(page);
   await waitVisible(page,'#page-home','首页首次加载且无空白页面');
-  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.1.4')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.1.4 且数据库状态不卡住');
+  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.1.5')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.1.5 且数据库状态不卡住');
   await waitVisible(page,'#home-due-wrong','首页突出到期错题数');
   await waitUntil(page,async()=>await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
   await waitText(page,'#band-score-result','Overall 7.5','显示默认 Overall 分数演算');
@@ -108,7 +108,7 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
-  check(backup.version==='0.1.4'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.4 完整备份含版本/作者/校验和/答题尝试');
+  check(backup.version==='0.1.5'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.5 完整备份含版本/作者/校验和/答题尝试');
   await waitText(page,'#page-progress [data-storage-status]','IndexedDB','页面显示 IndexedDB 落库状态与最后保存时间');
   await waitUntil(page,()=>page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
   await waitUntil(page,async()=>{const t=await text(page.locator('#analytics').first());return t.includes('总览统计')&&t.includes('练习热力图')&&t.includes('成就与目标')},'学习记录页含总览统计/热力图/成就目标');

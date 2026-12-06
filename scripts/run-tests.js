@@ -1,8 +1,11 @@
 'use strict';
-/* v0.1.4 test runner (@Sam): run each test step sequentially with live output.
-   On failure, re-emit the step's last 40 output lines as GitHub Actions
-   ::error:: annotations so the failure tail is visible on the run page
-   without opening (login-gated) job logs. Exits non-zero on any failure. */
+/* v0.1.5 test runner (@Sam): run each test step sequentially with live output.
+   On failure, emit ONE GitHub Actions ::error:: annotation (multi-line via
+   %0A) with the step name, FAIL/Error lines and the last 15 output lines,
+   so the failure tail is visible on the run page without opening
+   (login-gated) job logs. One annotation only: GitHub caps annotations
+   per step at 10, so per-line annotations get truncated before the FAIL
+   line. Exits non-zero on any failure. */
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
@@ -17,8 +20,33 @@ const steps = [
   ['e2e-test', ['scripts/e2e-test.js']],
 ];
 
-function escapeAnnotation(line) {
-  return line.replace(/%/g, '%25').replace(/\r/g, '%0D');
+function escapeAnnotation(text) {
+  return text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+}
+
+const ANNOTATION_LIMIT = 4000;
+
+function failureAnnotation(name, code, lines) {
+  const failLines = lines.filter((line) => /FAIL|Error/.test(line));
+  const message = [
+    `test step failed: ${name} (exit ${code})`,
+    '--- FAIL/Error lines ---',
+    ...(failLines.length ? failLines : ['(none)']),
+    '--- last 15 lines ---',
+    ...lines.slice(-15),
+  ].join('\n');
+  let text = message;
+  let encoded = escapeAnnotation(text);
+  while (encoded.length > ANNOTATION_LIMIT) {
+    // Truncate the middle of the plain text (keeps header + FAIL lines at
+    // the head and the output tail at the end), then re-check encoded size.
+    const excess = encoded.length - ANNOTATION_LIMIT;
+    const marker = '\n... [truncated middle] ...\n';
+    const keep = Math.max(0, text.length - excess - marker.length);
+    text = text.slice(0, Math.floor(keep / 2)) + marker + text.slice(text.length - Math.ceil(keep / 2));
+    encoded = escapeAnnotation(text);
+  }
+  return `::error::${encoded}`;
 }
 
 function runStep([name, args]) {
@@ -51,10 +79,7 @@ function runStep([name, args]) {
   for (const step of steps) {
     const { name, code, lines } = await runStep(step);
     if (code !== 0) {
-      console.log(`::error::${escapeAnnotation(`test step failed: ${name} (exit ${code}), last 40 lines follow`)}`);
-      for (const line of lines.slice(-40)) {
-        console.log(`::error::${escapeAnnotation(line)}`);
-      }
+      console.log(failureAnnotation(name, code, lines));
       process.exitCode = code;
       return;
     }

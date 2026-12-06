@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.1.4 — local persistence layer (author: @Sam).
+ * IELTS 7.5 Study Studio v0.1.5 — local persistence layer (author: @Sam).
  * IndexedDB is the primary store; localStorage is a synchronous cache /
  * fallback and the migration source for pre-v0.1 data. No network access.
  * Product ideas (overview stats, record filters, heatmap/trend, wrong-answer
@@ -8,7 +8,7 @@
  * no code, question sources, word lists or assets were copied from it.
  */
 (function (global) {
-  const APP_VERSION = '0.1.4';
+  const APP_VERSION = '0.1.5';
   const SCHEMA_VERSION = 1;
   const DB_NAME = 'ielts-7.5-study-studio';
   const DB_VERSION = 1;
