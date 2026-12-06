@@ -32,7 +32,7 @@ async function run() {
   await page.getByRole('button',{name:'检查答案'}).click();
   check((await text(page.locator('#toast'))).includes('先选择一个答案'),'阅读题空答案显示校验');
   await page.locator('input[name="answer"][value="FALSE"]').check();
-  await page.getByRole('button',{name:/检查答案/}).click();
+  await page.locator("#check-answer").click();
   check((await text(page.locator('#feedback'))).includes('答对了'),'阅读选择题选项可判对并显示解释');
   await page.getByRole('button',{name:/换一道题/}).click();
   check((await text(page.locator('#question-title'))).includes('远程办公'),'阅读题切换进入下一题');
@@ -54,17 +54,36 @@ async function run() {
 
   await page.getByRole('button',{name:/学习记录/}).click();
   check(await page.locator('#page-progress').isVisible(),'主导航切换学习记录页面');
+
+  check(await page.locator('#study-tools').innerText().then(t=>t.includes('错题复盘')&&t.includes('个人词汇卡')),'进度页面提供本地错题复盘和个人词汇卡');
+  await page.locator('#review-title').fill('E2E错题知识点');await page.locator('#review-note').fill('区分未提及与相反');await page.locator('#review-add-form button[type=submit]').click();
+  check(await page.locator('#study-tools').innerText().then(t=>t.includes('E2E错题知识点')),'错题手动添加至本地复盘队列');
+  await page.locator('[data-review-done]').first().click();check(await page.locator('.study-item.is-reviewed').count()===1,'错题项目可标记已复习');
+  await page.locator('#vocab-word').fill('allocate resources');await page.locator('#vocab-meaning').fill('分配资源');await page.locator('#vocab-note').fill('原创例句来源自记');await page.locator('#vocab-add-form button[type=submit]').click();await page.waitForTimeout(100);
+  check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-vocab-deck-v1')||'[]').some(card=>card.word==='allocate resources'&&card.meaning==='分配资源'&&card.note==='原创例句来源自记')),'个人词汇卡可保存英文、释义和备注');
+  await page.locator('.all-vocab summary').click();check(await page.locator('.all-vocab').innerText().then(t=>t.includes('allocate resources')),'词卡列表可查看自建词汇');
+  await page.locator('[data-vocab-rate="known"]').click();check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-vocab-deck-v1')||'[]')[0].level===1),'词卡可按自评结果进入下一间隔复习');
+  const studyDownloadPromise=page.waitForEvent('download');await page.locator('#study-export').click();const studyDownload=await studyDownloadPromise;check(studyDownload.suggestedFilename()==='ielts-personal-review.json','错题与词卡支持本地 JSON 导出');
+
   const downloadPromise=page.waitForEvent('download');
   await page.locator('#export-data').click();
   const download = await downloadPromise;
   check(download.suggestedFilename()==='ielts-prep-backup.json','JSON 备份导出触发正确文件名');
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
-  check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7,'JSON 备份包含计划、完成记录与月份状态');fs.unlinkSync(backupPath);
+  check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
 
   await page.getByRole('button',{name:/练习中心/}).click();
   await page.getByRole('button',{name:/听力 Listening/}).click();
   check(await page.locator('#audio-tools').innerText().then(t=>t.includes('播放示例朗读')),'听力快速练习入口包含播放器');
+  await page.locator('#listen-mode-select').selectOption('types');
+  check(await page.locator('#listen-type-select option').count()===3,'结构化听力首批包含选择、匹配、笔记填空三类原创题');
+  await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').click();check((await text(page.locator('#listen-type-feedback'))).includes('答对了'),'结构化听力选择题可以核对并显示解释');
+  await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').click();
+  await page.locator('#listen-type-select').selectOption('notes');await page.locator('#listen-type-free').fill('gloves');await page.locator('#listen-type-check').click();
+  check((await text(page.locator('#listen-type-feedback'))).includes('答对了'),'结构化听力笔记填空可即时核对');
+
+  await page.locator('#listen-mode-select').selectOption('quick');
   await page.locator('#listen-mode-select').selectOption('cambridge');
   check(await page.locator('[data-listen-answer]').count()===40,'Cambridge 伴练渲染4部分共40题答题卡');
   await page.locator('#cambridge-book').fill('Cambridge IELTS 18');await page.locator('#cambridge-test').fill('Test 2');

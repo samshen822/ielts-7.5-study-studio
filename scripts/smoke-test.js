@@ -7,6 +7,9 @@ const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
 const css=fs.readFileSync(path.join(root,'styles.css'),'utf8');
 const checks=[
  ['入口页面引用样式和脚本',html.includes('href="styles.css"')&&html.includes('src="app.js"')],
+ ['本地错题与自建词卡功能挂载',html.includes('id="study-tools"')&&app.includes('function renderStudyTools')&&app.includes('function recordMissed')&&app.includes('function exportStudyTools')],
+ ['原创结构化听力包括三种题型',app.includes('const LISTENING_TYPES')&&app.includes('function renderListeningTypes')&&app.includes('原创结构化题型')],
+ ['主备份覆盖错题与词汇卡数据',app.includes('reviewQueue,vocabDeck')&&app.includes('ielts-review-queue-v1')&&app.includes('ielts-vocab-deck-v1')],
  ['四项能力各有练习内容', ['reading','listening','writing','speaking'].every(k=>app.includes(`${k}:[`))],
  ['每周包含七天学习计划', (app.match(/day:'[一二三四五六日]'/g)||[]).length===7],
  ['练习记录本地读写与 JSON 导出',app.includes('localStorage.setItem')&&app.includes('localStorage.getItem')&&app.includes('ielts-prep-backup.json')],
@@ -14,7 +17,7 @@ const checks=[
  ['含自动 Pages 部署工作流',fs.existsSync(path.join(root,'.github/workflows/deploy.yml'))],
  ['写作提供 Academic/GT Task 1、Task 2、最低字数与计时草稿',app.includes('const WRITING_TASKS')&&app.includes('Academic Task 1')&&app.includes('General Training Task 1')&&app.includes('minWords:250')&&app.includes('wireWritingTimer')&&html.includes('id=\"writing-tools\"')],
  ['听力提供 Cambridge 答题卡、题号核对与四部分结构',app.includes('const CAMBRIDGE_SECTIONS')&&app.includes('function checkListeningKey')&&app.includes('答案留存在本机浏览器')&&html.includes('Cambridge IELTS')],
- ['含可离线缓存的 PWA 服务工作线程',fs.existsSync(path.join(root,'service-worker.js'))&&html.includes('navigator.serviceWorker.register')&&html.includes('rel="manifest"')&&fs.existsSync(path.join(root,'scripts/pwa-test.js'))&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('no-store')&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('ielts-prep-static-v8')],
+ ['含可离线缓存的 PWA 服务工作线程',fs.existsSync(path.join(root,'service-worker.js'))&&html.includes('navigator.serviceWorker.register')&&html.includes('rel="manifest"')&&fs.existsSync(path.join(root,'scripts/pwa-test.js'))&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('no-store')&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('ielts-prep-static-v9')],
  ['含跨平台 PWA 图标元数据',fs.existsSync(path.join(root,'icons/icon-192.svg'))&&fs.existsSync(path.join(root,'icons/icon-512.svg'))&&(html.match(/rel=\"apple-touch-icon\"/g)||[]).length===1],
  ['口语包含转写及非官方启发式反馈',app.includes('SpeechRecognition')&&app.includes('analyseSpeaking')&&app.includes('correctionRules')&&app.includes("type:'speaking'")],
  ['输入时长具有边界校验',app.includes('minutes<1||minutes>600')],

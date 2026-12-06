@@ -78,6 +78,12 @@ scripts/e2e-test.js        Playwright Chromium 全局浏览器 E2E
 
 评分解释依据：<https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail>、<https://ielts.org/cdn/Guides/ielts-writing-band-descriptors.pdf>、<https://ielts.org/cdn/ielts-guides/ielts-speaking-band-descriptors.pdf>。官方说明 overall 为四科平均并取最近半分，Writing Task 2 权重高于 Task 1；具体单项门槛以申请机构要求为准。
 
+## 本地错题复盘、词汇卡与结构化听力
+
+练习记录页新增错题复盘队列和个人词汇卡：可手动记下题目/知识点、错因、英文词与自己的释义/例句，按复习状态管理错题，使用简易间隔复习安排词卡，并导出个人复习数据。四选项等客观题作答错误时会建议加入复盘队列。数据保存在浏览器本地，可随完整 JSON 备份导出；清除浏览器站点数据会删除本地内容，因此请自行备份。应用没有接入外部词典、自动评分服务或任何付费 API。
+
+听力新增三种短小原创练习：多项选择、信息匹配、笔记填空，提供答案解释及错题复盘入口。这些是对一般题型练习流程的借鉴，不是 IELTS 官方题目、答案或音频。
+
 ## 听力：Cambridge IELTS 自有材料伴练
 
 练习中心 → 听力 →「自有 Cambridge IELTS 音频伴练」可为完整 40 题或单个 Section 打开答题卡，分为 4 部分，每节 10 题；记录书册/Test、填答案、限时约 30 分钟，并可把自己手中书籍的答案 key 粘贴后在本机逐题比对。官方 IELTS Listening 包含日常社交与教育培训场景，题型包括多选、匹配、地图/图表标注、表格/笔记/流程图补全、句子完成及短答。使用本人合法取得的 Cambridge IELTS 书和配套音频：本站不提供真题、音频或答案，不上传材料；答案对照只是字符串匹配，不会检查真题或预测 band。练习器不会控制原书音频，也不能取代正式考试单次播放、当场读题等条件。
