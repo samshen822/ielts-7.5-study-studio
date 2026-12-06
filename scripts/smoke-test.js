@@ -12,12 +12,15 @@ const checks=[
  ['练习记录本地读写与 JSON 导出',app.includes('localStorage.setItem')&&app.includes('localStorage.getItem')&&app.includes('ielts-prep-backup.json')],
  ['听力支持本机语音朗读和延迟展开原文',app.includes('SpeechSynthesisUtterance')&&app.includes('transcript-details')&&html.includes('id="audio-tools"')],
  ['含自动 Pages 部署工作流',fs.existsSync(path.join(root,'.github/workflows/deploy.yml'))],
- ['含可离线缓存的 PWA 服务工作线程',fs.existsSync(path.join(root,'service-worker.js'))&&html.includes('navigator.serviceWorker.register')&&html.includes('rel="manifest"')&&fs.existsSync(path.join(root,'scripts/pwa-test.js'))&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('no-store')],
+ ['含可离线缓存的 PWA 服务工作线程',fs.existsSync(path.join(root,'service-worker.js'))&&html.includes('navigator.serviceWorker.register')&&html.includes('rel="manifest"')&&fs.existsSync(path.join(root,'scripts/pwa-test.js'))&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('no-store')&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('ielts-prep-static-v7')],
  ['含跨平台 PWA 图标元数据',fs.existsSync(path.join(root,'icons/icon-192.svg'))&&fs.existsSync(path.join(root,'icons/icon-512.svg'))&&(html.match(/rel=\"apple-touch-icon\"/g)||[]).length===1],
  ['口语包含转写及非官方启发式反馈',app.includes('SpeechRecognition')&&app.includes('analyseSpeaking')&&app.includes('correctionRules')&&app.includes("type:'speaking'")],
  ['输入时长具有边界校验',app.includes('minutes<1||minutes>600')],
  ['用户笔记通过 HTML 转义后展示',app.includes("replace(/[&<>\"']/g")&&app.includes('esc(s.note')],
- ['小屏设备有响应式布局',css.includes('@media(max-width:700px)')]
+ ['完整的一年路线与分阶段周模板',app.includes('const YEAR_PLAN = [')&&app.includes('const WEEK_TEMPLATES =')&&app.includes('M12')===false&&html.includes('year-roadmap')&&html.includes('plan-month-select')],
+ ['展示诊断、过程门槛及条件性目标说明',html.includes('START HERE · WEEK 1')&&html.includes('阶段检查')&&html.includes('不是 12 个月达分承诺')],
+ ['四科成绩平均及半分取整示例',app.includes('calculateOverall')&&html.includes('OVERALL SCORE PLANNER')&&html.includes('7.5')],
+ ['小屏设备有响应式布局',css.includes('@media(max-width:700px)')&&css.includes('.year-roadmap{grid-template-columns:1fr}')]
 ];
 let failed=false;
 for(const [name,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${name}`);if(!ok)failed=true}
