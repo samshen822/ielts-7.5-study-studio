@@ -1,5 +1,5 @@
 'use strict';
-/* v0.1 storage tests (@Sam): IndexedDB primary store, localStorage cache /
+/* v0.1.1 storage tests (@Sam): IndexedDB primary store, localStorage cache /
  * fallback, legacy migration, backup integrity, stats and filters. */
 const assert = require('node:assert');
 const S = require('../storage.js');
@@ -67,7 +67,7 @@ async function main() {
     position: { skill: 'listening', indexes: { listening: 2 }, listenView: 'cambridge', listenType: 'notes' }
   });
   const backup = S.makeBackup(state, '2026-12-06T12:00:00.000Z');
-  assert.strictEqual(backup.version, '0.1.0');
+  assert.strictEqual(backup.version, '0.1.1');
   assert.strictEqual(backup.author, '@Sam');
   assert.strictEqual(backup.selectedMonth, 12); // legacy mirror readable by old tooling
   const restored = S.parseBackup(JSON.stringify(backup));
@@ -152,6 +152,34 @@ async function main() {
   });
   assert.strictEqual((await broken.load()).source, 'localstorage-fallback');
   console.log('PASS IndexedDB 不可用时降级 localStorage');
+
+
+  // v0.1.1: timing fields, wrong-answer intervals, reminders, IDB timeout
+  const timed = S.normalizeState({ sessions: [{ skill: 'reading', minutes: 2, startedAt: '2026-12-06T10:00:00.000Z', endedAt: '2026-12-06T10:01:30.000Z' }],
+    attempts: [{ skill: 'reading', correct: 0, total: 1, startedAt: '2026-12-06T10:00:00.000Z', endedAt: '2026-12-06T10:00:45.000Z', durationSec: 45 }] });
+  assert.strictEqual(timed.sessions[0].durationSec, 90);
+  assert.strictEqual(timed.attempts[0].durationSec, 45);
+  let queue = S.recordWrong([], { id: 'q1', title: '阅读 · 判断题', questionTitle: '判断题', skill: 'reading', myAnswer: 'TRUE', correctAnswer: 'FALSE', reason: '定位错' }, new Date('2026-12-06T10:00:00Z'));
+  assert.strictEqual(queue[0].errorCount, 1);
+  assert.strictEqual(queue[0].nextReviewAt, '2026-12-07T10:00:00.000Z');
+  queue = S.recordWrong(queue, { id: 'q1', title: '阅读 · 判断题', questionTitle: '判断题', skill: 'reading', myAnswer: 'NOT GIVEN', correctAnswer: 'FALSE' }, new Date('2026-12-07T10:00:00Z'));
+  assert.strictEqual(queue.length, 1); assert.strictEqual(queue[0].errorCount, 2); assert.strictEqual(queue[0].priority, 2);
+  assert.strictEqual(S.dueReviews(queue, new Date('2026-12-08T10:00:00Z')).length, 1);
+  queue = S.markReview(queue, 'q1', 'reviewed', new Date('2026-12-08T10:00:00Z'));
+  assert.strictEqual(queue[0].nextReviewAt, '2026-12-11T10:00:00.000Z'); // 3-day interval
+  queue = S.markReview(queue, 'q1', 'mastered', new Date('2026-12-11T10:00:00Z'));
+  assert.strictEqual(queue[0].mastered, true); assert.strictEqual(S.dueReviews(queue, new Date('2027-01-01Z')).length, 0);
+  const reminders = S.buildReminders({ sessions: [{ date: '2026-12-05', skill: 'reading', minutes: 30 }],
+    reviewQueue: [{ id: 'q2', title: '听力错题', nextReviewAt: '2026-12-06T09:00:00.000Z' }],
+    reminders: { enabled: true, dailyTime: '20:00' }, goals: { weeklyMinutes: 300 } }, new Date(2026, 11, 6, 21, 0));
+  assert.deepStrictEqual(reminders.map((r) => r.id), ['daily', 'wrong-due', 'streak', 'weekly-goal']);
+  assert.strictEqual(S.normalizeState({ reminders: { dailyTime: 'bad' } }).reminders.dailyTime, '20:00');
+  const hanging = S.createStore({ localStorage: fakeLocal(), timeoutMs: 50,
+    indexedDB: { open() { return { error: null }; } } });
+  const hung = await hanging.load();
+  assert.strictEqual(hung.source, 'localstorage-fallback');
+  assert.strictEqual(hanging.mode, 'localstorage');
+  console.log('PASS v0.1.1 计时字段/错题间隔复习/提醒规则/IndexedDB 超时降级');
 
   console.log('\nSTORAGE PASS');
 }

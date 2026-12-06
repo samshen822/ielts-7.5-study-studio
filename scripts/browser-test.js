@@ -51,6 +51,10 @@ get('writing-track').value='general';get('writing-track').listeners.change({targ
 get('session-minutes').value='25';get('session-note').value='<script>note</script>';get('save-session').click();
 const saved=JSON.parse(local['ielts-prep-studio-v1']);
 assert(saved.sessions.length===1&&saved.sessions[0].minutes===25&&saved.sessions[0].skill==='writing','练习记录正确写入本地存储');
+const unified=JSON.parse(local['ielts-study-studio-v0.1-state']);
+assert(unified.sessions[0].startedAt&&unified.sessions[0].endedAt&&Number.isInteger(unified.sessions[0].durationSec),'手动保存自动带入开始/结束时间与实际用时');
+assert(get('practice-elapsed').textContent.includes('本次练习计时'),'练习中心显示自动计时');
+assert(get('reminder-center').innerHTML.includes('提醒中心')&&get('reminder-center').innerHTML.includes('静态 PWA 无后台推送'),'提醒中心与无后台推送说明渲染');
 nav.find(x=>x.dataset.page==='progress').click();
 assert(get('total-hours').innerHTML.includes('0.4'),'学习记录页汇总时长');
 assert(get('history-list').innerHTML.includes('&lt;script&gt;'),'复盘文字转义防止 HTML 注入');
@@ -77,6 +81,8 @@ assert(get('audio-tools').innerHTML.includes('第 40 题作答')&&get('audio-too
 assert(get('audio-tools').innerHTML.includes('不提供、上传或复制真题音频'),'明确要求使用自有正版材料，应用不复制真题');
 get('cambridge-key').value=Array(40).fill('A').join(',');get('cambridge-book').value='Cambridge IELTS 18';get('cambridge-test').value='Test 2';
 allSelectors['[data-listen-answer]'].forEach(input=>{input.value='B'});get('listen-check-key').click();assert(get('listen-result').textContent.includes('匹配 0/40'),'Cambridge 答案核对使用本地题号答题卡/答案 key');
+const wrongs=JSON.parse(local['ielts-review-queue-v1']);
+assert(wrongs.length===40&&wrongs.every(w=>w.correctAnswer==='A')&&wrongs[0].correctAnswer==='A'&&wrongs[0].nextReviewAt,'Cambridge 答错自动进错题本并记录答案与复习时间');
 skills.find(x=>x.dataset.skill==='speaking').click();
 assert(!get('speaking-tools').hidden&&get('speech-start'),'口语练习界面可初始化');
 const sample='I am agree with this idea. People is happy because cities are safer. Yesterday I go to a shop. I enjoy this very much.';

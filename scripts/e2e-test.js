@@ -23,6 +23,8 @@ async function run() {
   page.on('console',message=>{if(message.type()==='error'&&!message.text().includes('ERR_CERT_AUTHORITY_INVALID'))pageErrors.push(message.text())});
   await page.goto(baseURL,{waitUntil:'domcontentloaded'});
   check(await page.locator('#page-home').isVisible(),'首页首次加载且无空白页面');
+  check((await text(page.locator('.sidebar-foot'))).includes('v0.1.1')&&!(await text(page.locator('.sidebar-foot'))).includes('正在打开本地数据库'),'侧栏显示 v0.1.1 且数据库状态不卡住');
+  check(await page.locator('#home-due-wrong').isVisible(),'首页突出到期错题数');
   check(await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
   check(await page.locator('#band-score-result').innerText().then(t=>t.includes('Overall 7.5')),'显示默认 Overall 分数演算');
 
@@ -36,6 +38,9 @@ async function run() {
   check((await text(page.locator('#feedback'))).includes('答对了'),'阅读选择题选项可判对并显示解释');
   await page.getByRole('button',{name:/换一道题/}).click();
   check((await text(page.locator('#question-title'))).includes('远程办公'),'阅读题切换进入下一题');
+  check((await text(page.locator('#practice-elapsed'))).includes('本次练习计时'),'练习自动计时显示');
+  await page.locator('input[name="answer"][value="TRUE"]').check();await page.locator('#check-answer').click();
+  check((await text(page.locator('#toast'))).includes('错题本'),'答错自动进错题本提醒');
 
   await page.getByRole('button',{name:/学习计划/}).click();
   await page.locator('#plan-month-select').selectOption('7');
@@ -55,10 +60,12 @@ async function run() {
   await page.getByRole('button',{name:/学习记录/}).click();
   check(await page.locator('#page-progress').isVisible(),'主导航切换学习记录页面');
 
-  check(await page.locator('#study-tools').innerText().then(t=>t.includes('错题复盘')&&t.includes('个人词汇卡')),'进度页面提供本地错题复盘和个人词汇卡');
+  check(await page.locator('#study-tools').innerText().then(t=>t.includes('错题本')&&t.includes('个人词汇卡')),'进度页面提供本地错题本和个人词汇卡');
+  check((await text(page.locator('#reminder-center'))).includes('提醒中心')&&(await text(page.locator('#reminder-center'))).includes('静态 PWA 无后台推送'),'提醒中心设置与边界说明');
+  check((await text(page.locator('#study-tools'))).includes('我的答案：TRUE')&&(await text(page.locator('#study-tools'))).includes('正确答案：FALSE'),'错题本记录我的答案与正确答案');
   await page.locator('#review-title').fill('E2E错题知识点');await page.locator('#review-note').fill('区分未提及与相反');await page.locator('#review-add-form button[type=submit]').click();
   check(await page.locator('#study-tools').innerText().then(t=>t.includes('E2E错题知识点')),'错题手动添加至本地复盘队列');
-  await page.locator('[data-review-done]').first().click();check(await page.locator('.study-item.is-reviewed').count()===1,'错题项目可标记已复习');
+  await page.locator('[data-review-done]').first().click();check(await page.locator('.study-item.is-reviewed').count()>=1,'错题项目可标记已复习并按间隔排期');
   await page.locator('#vocab-word').fill('allocate resources');await page.locator('#vocab-meaning').fill('分配资源');await page.locator('#vocab-note').fill('原创例句来源自记');await page.locator('#vocab-add-form button[type=submit]').click();await page.waitForTimeout(100);
   check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-vocab-deck-v1')||'[]').some(card=>card.word==='allocate resources'&&card.meaning==='分配资源'&&card.note==='原创例句来源自记')),'个人词汇卡可保存英文、释义和备注');
   await page.locator('.all-vocab summary').click();check(await page.locator('.all-vocab').innerText().then(t=>t.includes('allocate resources')),'词卡列表可查看自建词汇');
@@ -72,7 +79,7 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
-  check(backup.version==='0.1.0'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1 完整备份含版本/作者/校验和/答题尝试');
+  check(backup.version==='0.1.1'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.1 完整备份含版本/作者/校验和/答题尝试');
   check((await text(page.locator('#page-progress [data-storage-status]'))).includes('IndexedDB'),'页面显示 IndexedDB 落库状态与最后保存时间');
   check(await page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
   check((await text(page.locator('#analytics'))).includes('总览统计')&&(await text(page.locator('#analytics'))).includes('练习热力图')&&(await text(page.locator('#analytics'))).includes('成就与目标'),'学习记录页含总览统计/热力图/成就目标');
@@ -149,6 +156,7 @@ async function run() {
   check((await text(page.locator('#toast'))).includes('练习已记录'),'学习记录保存成功提示');
   check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-prep-studio-v1')).sessions[0].minutes)===25,'练习记录分钟数保存在localStorage');
   check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-prep-studio-v1')).sessions[0].note)==='E2E记录备注','练习备注本地保存');
+  check(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')).sessions[0];return !!s.startedAt&&!!s.endedAt&&Number.isInteger(s.durationSec)}),'练习记录含开始/结束时间与实际用时并落库');
   await page.getByRole('button',{name:/学习记录/}).click();
   check((await text(page.locator('#history-list'))).includes('E2E记录备注'),'练习记录出现在历史页面');
   page.once('dialog',dialog=>dialog.accept());await page.locator('#clear-history').click();

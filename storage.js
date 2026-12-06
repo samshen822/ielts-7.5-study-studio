@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.1 — local persistence layer (author: @Sam).
+ * IELTS 7.5 Study Studio v0.1.1 — local persistence layer (author: @Sam).
  * IndexedDB is the primary store; localStorage is a synchronous cache /
  * fallback and the migration source for pre-v0.1 data. No network access.
  * Product ideas (overview stats, record filters, heatmap/trend, wrong-answer
@@ -8,7 +8,7 @@
  * no code, question sources, word lists or assets were copied from it.
  */
 (function (global) {
-  const APP_VERSION = '0.1.0';
+  const APP_VERSION = '0.1.1';
   const SCHEMA_VERSION = 1;
   const DB_NAME = 'ielts-7.5-study-studio';
   const DB_VERSION = 1;
@@ -44,13 +44,14 @@
       writing: { track: 'academic', view: 'task2', drafts: {} },
       position: { skill: 'reading', indexes: { reading: 0, listening: 0, writing: 0, speaking: 0 }, listenView: 'quick', listenType: 'choice' },
       goals: { weeklyMinutes: 300, targetBand: 7.5 },
+      reminders: { enabled: true, dailyTime: '20:00', wrongDue: true, streak: true, weeklyGoal: true, notifications: false, lastNotified: {} },
       meta: { createdAt: at, updatedAt: at, lastSavedAt: null, migratedFrom: null }
     };
   }
 
   function normalizeAttempt(a) {
     if (!isObj(a)) return null;
-    const total = Math.max(1, Math.round(num(a.total, 1)));
+    const total = Math.max(0, Math.round(num(a.total, 1)));
     const correct = Math.min(total, Math.max(0, Math.round(num(a.correct, a.correct === true ? 1 : 0))));
     return {
       id: str(a.id) || `a-${str(a.at) || Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -60,8 +61,124 @@
       kind: str(a.kind, 'practice'),
       title: str(a.title),
       correct,
-      total
+      total,
+      startedAt: str(a.startedAt) || null,
+      endedAt: str(a.endedAt) || str(a.at) || null,
+      durationSec: Math.max(0, Math.round(num(a.durationSec, 0)))
     };
+  }
+
+
+  function normalizeSession(x) {
+    if (!isObj(x)) return null;
+    const startedAt = str(x.startedAt) || null;
+    const endedAt = str(x.endedAt) || str(x.at) || null;
+    let durationSec = Math.max(0, Math.round(num(x.durationSec, 0)));
+    if (!durationSec && startedAt && endedAt) durationSec = Math.max(0, Math.round((new Date(endedAt) - new Date(startedAt)) / 1000) || 0);
+    const minutes = Math.min(600, Math.max(0, num(x.minutes, durationSec ? Math.ceil(durationSec / 60) : 0)));
+    return { ...x, id: str(x.id) || `s-${endedAt || Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      date: str(x.date) || (endedAt || startedAt || '').slice(0, 10), skill: SKILLS.includes(x.skill) ? x.skill : 'reading',
+      minutes, durationSec, startedAt, endedAt, question: str(x.question), note: str(x.note), kind: str(x.kind, 'practice') };
+  }
+  const REVIEW_INTERVALS = [1, 3, 7, 14];
+  function normalizeReview(r, now) {
+    if (!isObj(r)) return null;
+    const at = now ? new Date(now) : new Date();
+    const first = str(r.firstWrongAt) || str(r.addedAt) || at.toISOString();
+    const last = str(r.lastWrongAt) || first;
+    const errorCount = Math.max(1, Math.round(num(r.errorCount, 1)));
+    const level = Math.min(REVIEW_INTERVALS.length, Math.max(0, Math.round(num(r.reviewLevel, 0))));
+    const mastered = r.mastered === true || r.status === 'mastered';
+    const reviewed = mastered || r.reviewed === true;
+    let next = str(r.nextReviewAt) || null;
+    if (!next && !mastered) next = new Date(new Date(last).getTime() + REVIEW_INTERVALS[Math.min(level, 3)] * 86400000).toISOString();
+    return { ...r, id: str(r.id) || `r-${first}-${Math.random().toString(36).slice(2, 7)}`,
+      title: str(r.title, '未命名错题'), note: str(r.note), reason: str(r.reason) || str(r.note),
+      skill: SKILLS.includes(r.skill) ? r.skill : null, questionTitle: str(r.questionTitle) || str(r.title),
+      myAnswer: str(r.myAnswer), correctAnswer: str(r.correctAnswer), errorCount,
+      firstWrongAt: first, lastWrongAt: last, addedAt: str(r.addedAt) || first,
+      nextReviewAt: mastered ? null : next, reviewLevel: level,
+      priority: Math.max(errorCount, Math.round(num(r.priority, errorCount))),
+      reviewed, mastered, status: mastered ? 'mastered' : (reviewed ? 'reviewed' : 'pending'),
+      redo: isObj(r.redo) ? r.redo : null };
+  }
+  function sortReview(queue) {
+    const now = Date.now();
+    return [...queue].sort((a, b) => {
+      const rank = (x) => x.mastered ? 3 : ((x.nextReviewAt && new Date(x.nextReviewAt).getTime() <= now) ? 0 : (x.reviewed ? 2 : 1));
+      return rank(a) - rank(b) || (b.priority || 0) - (a.priority || 0) || String(b.lastWrongAt || '').localeCompare(String(a.lastWrongAt || ''));
+    });
+  }
+  function recordWrong(queue, item, now) {
+    const at = (now ? new Date(now) : new Date()).toISOString();
+    const list = arr(queue).map((r) => normalizeReview(r, at)).filter(Boolean);
+    const key = str(item.id) || `${item.skill || ''}:${item.questionTitle || item.title || ''}`;
+    const existing = list.find((r) => r.id === key || (item.skill && r.skill === item.skill && r.questionTitle === (item.questionTitle || item.title)));
+    if (existing) {
+      existing.errorCount += 1; existing.priority = existing.errorCount;
+      existing.lastWrongAt = at; existing.myAnswer = str(item.myAnswer) || existing.myAnswer;
+      existing.correctAnswer = str(item.correctAnswer) || existing.correctAnswer;
+      existing.reason = str(item.reason) || str(item.note) || existing.reason; existing.note = existing.reason;
+      existing.reviewLevel = 0; existing.reviewed = false; existing.mastered = false; existing.status = 'pending';
+      existing.nextReviewAt = new Date(new Date(at).getTime() + 86400000).toISOString();
+      if (item.redo) existing.redo = item.redo;
+    } else {
+      list.unshift(normalizeReview({ ...item, id: key, errorCount: 1, priority: 1, firstWrongAt: at, lastWrongAt: at,
+        nextReviewAt: new Date(new Date(at).getTime() + 86400000).toISOString(), reviewed: false, mastered: false }, at));
+    }
+    return sortReview(list).slice(0, 500);
+  }
+  function markReview(queue, id, action, now) {
+    const at = now ? new Date(now) : new Date();
+    const list = arr(queue).map((r) => normalizeReview(r, at)).filter(Boolean);
+    const item = list.find((r) => r.id === id);
+    if (!item) return sortReview(list);
+    if (action === 'mastered') { item.mastered = true; item.reviewed = true; item.status = 'mastered'; item.nextReviewAt = null; }
+    else if (action === 'reopen') { item.mastered = false; item.reviewed = false; item.status = 'pending'; item.reviewLevel = 0; item.nextReviewAt = at.toISOString(); }
+    else { // reviewed: advance 1 -> 3 -> 7 -> 14 days, then mastered
+      if (item.reviewLevel >= REVIEW_INTERVALS.length - 1) { item.mastered = true; item.reviewed = true; item.status = 'mastered'; item.nextReviewAt = null; }
+      else { item.reviewLevel += 1; item.reviewed = true; item.status = 'reviewed'; item.nextReviewAt = new Date(at.getTime() + REVIEW_INTERVALS[item.reviewLevel] * 86400000).toISOString(); }
+    }
+    item.lastReviewedAt = at.toISOString();
+    return sortReview(list);
+  }
+  function dueReviews(queue, now) {
+    const t = (now ? new Date(now) : new Date()).getTime();
+    return sortReview(arr(queue).map((r) => normalizeReview(r, t)).filter(Boolean))
+      .filter((r) => !r.mastered && r.nextReviewAt && new Date(r.nextReviewAt).getTime() <= t);
+  }
+  function normalizeReminders(raw) {
+    const r = isObj(raw) ? raw : {};
+    const time = /^\d{2}:\d{2}$/.test(str(r.dailyTime)) ? r.dailyTime : '20:00';
+    return { enabled: r.enabled !== false, dailyTime: time, wrongDue: r.wrongDue !== false,
+      streak: r.streak !== false, weeklyGoal: r.weeklyGoal !== false,
+      notifications: r.notifications === true, lastNotified: isObj(r.lastNotified) ? r.lastNotified : {} };
+  }
+  function buildReminders(state, now) {
+    const s = normalizeState(state);
+    const at = now ? new Date(now) : new Date();
+    const today = dateKey(at);
+    if (!s.reminders.enabled) return [];
+    const out = [];
+    const practicedToday = s.sessions.some((x) => x.date === today);
+    const [hh, mm] = s.reminders.dailyTime.split(':').map(Number);
+    if (!practicedToday && at.getHours() * 60 + at.getMinutes() >= hh * 60 + mm) {
+      out.push({ id: 'daily', level: 'info', title: '今日练习提醒', body: `已到 ${s.reminders.dailyTime}，今天还没记录练习。`, action: 'practice' });
+    }
+    if (s.reminders.wrongDue) {
+      const due = dueReviews(s.reviewQueue, at);
+      if (due.length) out.push({ id: 'wrong-due', level: 'danger', title: '错题到期复习', body: `${due.length} 道错题已到期，优先复习：${due[0].title}（错 ${due[0].errorCount} 次）。`, action: 'review', count: due.length });
+    }
+    if (s.reminders.streak && !practicedToday) {
+      const dates = new Set(s.sessions.map((x) => x.date));
+      const yesterday = dateKey(new Date(at.getFullYear(), at.getMonth(), at.getDate() - 1));
+      if (dates.has(yesterday)) out.push({ id: 'streak', level: 'warn', title: '连续学习别断', body: '昨天已练习，今天还没记录，完成一次练习保住连续天数。', action: 'practice' });
+    }
+    if (s.reminders.weeklyGoal) {
+      const stats = computeStats(s, at);
+      if (stats.weekMinutes < stats.weeklyGoal) out.push({ id: 'weekly-goal', level: 'info', title: '本周目标未达', body: `近 7 天 ${stats.weekMinutes}/${stats.weeklyGoal} 分钟，还差 ${stats.weeklyGoal - stats.weekMinutes} 分钟。`, action: 'practice' });
+    }
+    return out;
   }
 
   // Accepts the v0.1 unified shape, a legacy backup export, or a legacy
@@ -79,9 +196,9 @@
       plan: arr(planSrc ? planSrc.plan : main.plan),
       doneDays: arr(planSrc ? planSrc.doneDays : main.doneDays).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
     };
-    base.sessions = arr(main.sessions).filter(isObj);
+    base.sessions = arr(main.sessions).map(normalizeSession).filter(Boolean);
     base.attempts = arr(src.attempts).map(normalizeAttempt).filter(Boolean);
-    base.reviewQueue = arr(src.reviewQueue !== undefined ? src.reviewQueue : src[LEGACY_KEYS.review]).filter(isObj);
+    base.reviewQueue = sortReview(arr(src.reviewQueue !== undefined ? src.reviewQueue : src[LEGACY_KEYS.review]).map((r) => normalizeReview(r)).filter(Boolean));
     base.vocabDeck = arr(src.vocabDeck !== undefined ? src.vocabDeck : src[LEGACY_KEYS.vocab]).filter(isObj);
     const cam = isObj(src.cambridge) ? src.cambridge : (isObj(src[LEGACY_KEYS.cambridge]) ? src[LEGACY_KEYS.cambridge] : {});
     base.cambridge = {
@@ -112,6 +229,7 @@
       weeklyMinutes: Math.min(10080, Math.max(10, Math.round(num(goals.weeklyMinutes, 300)) || 300)),
       targetBand: Math.min(9, Math.max(0, num(goals.targetBand, 7.5)))
     };
+    base.reminders = normalizeReminders(src.reminders);
     const meta = isObj(src.meta) ? src.meta : {};
     base.meta = {
       createdAt: str(meta.createdAt) || base.meta.createdAt,
@@ -248,7 +366,7 @@
         minutes: sessions.reduce((n, x) => n + (num(x.minutes) || 0), 0),
         sessions: sessions.length, attempts: t, correct: c,
         accuracy: t ? Math.round((c / t) * 100) : null,
-        pendingReview: s.reviewQueue.filter((r) => !r.reviewed && String(r.title || '').includes(
+        pendingReview: s.reviewQueue.filter((r) => !r.mastered && r.skill === k).length + s.reviewQueue.filter((r) => !r.mastered && !r.skill && String(r.title || '').includes(
           { reading: '阅读', listening: '听力', writing: '写作', speaking: '口语' }[k])).length
       }];
     }));
@@ -266,7 +384,8 @@
     }
     const weekMinutes = days.slice(-7).reduce((n, d) => n + d.minutes, 0);
     const activeDays = new Set(s.sessions.map((x) => x.date).filter(Boolean)).size;
-    const pendingReview = s.reviewQueue.filter((r) => !r.reviewed).length;
+    const pendingReview = s.reviewQueue.filter((r) => !r.mastered).length;
+    const dueReview = dueReviews(s.reviewQueue, today).length;
     const dueVocab = s.vocabDeck.filter((c) => (num(c.dueAt) || 0) <= today.getTime()).length;
     const achievements = [
       { id: 'first-session', label: '完成第一次练习记录', unlocked: s.sessions.length >= 1, progress: Math.min(1, s.sessions.length), target: 1 },
@@ -284,7 +403,7 @@
       bySkill, heatmap: days, trend: days.slice(-14),
       weekMinutes, weeklyGoal: s.goals.weeklyMinutes,
       weeklyGoalPercent: Math.min(100, Math.round((weekMinutes / s.goals.weeklyMinutes) * 100)),
-      pendingReview, dueVocab, achievements
+      pendingReview, dueReview, dueVocab, achievements
     };
   }
 
@@ -307,8 +426,13 @@
     });
   }
 
-  function openDb(indexedDB) {
-    return new Promise((resolve, reject) => {
+  function withTimeout(promise, ms, message) {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); })])
+      .finally(() => clearTimeout(timer));
+  }
+  function openDb(indexedDB, timeoutMs) {
+    return withTimeout(new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
         const db = request.result;
@@ -317,7 +441,7 @@
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error('IndexedDB 打开失败'));
       request.onblocked = () => reject(new Error('IndexedDB 被其他页面占用'));
-    });
+    }), timeoutMs || 2500, 'IndexedDB 打开超时，已降级本地保存');
   }
 
   /*
@@ -331,6 +455,7 @@
     const local = opts.localStorage || null;
     const idbFactory = opts.indexedDB || null;
     const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : () => {};
+    const timeoutMs = Math.max(50, num(opts.timeoutMs, 2500));
     let dbPromise = null;
     let mode = idbFactory ? 'indexeddb' : 'localstorage';
     let lastSavedAt = null;
@@ -340,16 +465,16 @@
       onStatus({ mode, lastSavedAt, error: error ? String(error.message || error) : null });
     }
     function db() {
-      if (!dbPromise) dbPromise = openDb(idbFactory);
+      if (!dbPromise) dbPromise = openDb(idbFactory, timeoutMs);
       return dbPromise;
     }
     async function idbGet() {
       const database = await db();
-      return idbRequest(database.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(STATE_KEY));
+      return withTimeout(idbRequest(database.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(STATE_KEY)), timeoutMs, 'IndexedDB 读取超时，已降级本地保存');
     }
     async function idbPut(state) {
       const database = await db();
-      await idbRequest(database.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(clone(state), STATE_KEY));
+      await withTimeout(idbRequest(database.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(clone(state), STATE_KEY)), timeoutMs, 'IndexedDB 写入超时，已降级本地保存');
     }
 
     async function load() {
@@ -421,7 +546,8 @@
   const api = {
     APP_VERSION, SCHEMA_VERSION, DB_NAME, CACHE_KEY, LEGACY_KEYS, SKILLS,
     emptyState, normalizeState, hasLegacyData, readLegacy, writeMirrors,
-    checksum, countsOf, makeBackup, parseBackup, computeStats, filterSessions, createStore
+    checksum, countsOf, makeBackup, parseBackup, computeStats, filterSessions, createStore,
+    REVIEW_INTERVALS, normalizeSession, normalizeReview, sortReview, recordWrong, markReview, dueReviews, normalizeReminders, buildReminders
   };
   global.IELTSStorage = api;
   if (typeof globalThis !== 'undefined') globalThis.IELTSStorage = api;
