@@ -25,7 +25,7 @@ const planGrid=get('plan-grid');get('check-answer');get('next-question');get('qu
 const document={querySelector(sel){return sel.startsWith('#')?get(sel.slice(1)):null;},querySelectorAll(sel){return allSelectors[sel]||[];},createElement(){return new El();},body:new El('body')};
 get('page-title').textContent='学习总览';
 const local={'ielts-prep-studio-v1':'{}'};const store={getItem:k=>local[k]??null,setItem:(k,v)=>{local[k]=v;}};
-const spoken=[];const speechSynthesis={cancel(){},speak(utterance){spoken.push(utterance);}};
+const spoken=[];const speechSynthesis={cancel(){},resume(){},getVoices(){return[{lang:'en-US',name:'US'},{lang:'en-GB',name:'GB'}];},speak(utterance){spoken.push(utterance);}};
 class SpeechSynthesisUtterance{constructor(text){this.text=text;this.lang='';}}
 const context={document,localStorage:store,window:{scrollTo(){},addEventListener(){},speechSynthesis,SpeechSynthesisUtterance},SpeechSynthesisUtterance,Date,Intl,Math,JSON,Array,String,Number,Blob:class{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>1,clearInterval(){},confirm:()=>true,console};
 vm.runInNewContext(app,context,{timeout:1000});
@@ -72,19 +72,23 @@ assert(get('band-score-result').textContent.includes('7.25')&&get('band-score-re
 scoreSelects[2].value='7.5';scoreSelects[3].value='7.5';scoreSelects[2].listeners.change();
 assert(get('band-score-result').textContent.includes('7.75')&&get('band-score-result').textContent.includes('Overall 8.0'),'按 IELTS 四科均分规则将 7.75 取整至 8.0');
 skills.find(x=>x.dataset.skill==='listening').click();
-assert(get('audio-tools').innerHTML.includes('play-audio'),'听力题提供朗读控件');
-get('play-audio').click();assert(spoken.length===1&&spoken[0].lang==='en-GB','播放调用本机英语语音合成');
+assert(get('audio-tools').innerHTML.includes('play-audio')&&get('audio-tools').innerHTML.includes('test-audio')&&get('audio-tools').innerHTML.includes('stop-audio')&&get('audio-tools').innerHTML.includes('tts-rate'),'听力题提供播放/停止/测试声音/语速控件');
+get('play-audio').click();assert(spoken.length>=1&&spoken[0].lang==='en-GB','播放分句调用本机英语语音合成并优先 en-GB');
+assert(get('tts-status').textContent.includes('正在朗读'),'播放状态可见');
+const beforeTest=spoken.length;get('test-audio').click();assert(spoken.length>beforeTest&&spoken[spoken.length-1].text.includes('sound test'),'测试声音按钮可朗读');
+get('stop-audio').click();assert(get('tts-status').textContent.includes('已停止'),'停止按钮生效');
 get('toggle-transcript').click();
 assert(!get('transcript-details').hidden&&get('transcript-details .transcript-copy').textContent.includes('photography class'),'听力脚本可按需展开核对');
 get('listen-mode-select').value='cambridge';get('listen-mode-select').listeners.change({target:get('listen-mode-select')});
 assert(get('audio-tools').innerHTML.includes('第 40 题作答')&&get('audio-tools').innerHTML.includes('Section 4'),'Cambridge 伴练生成四节四十题答题卡');
-assert(get('audio-tools').innerHTML.includes('不提供、上传或复制真题音频'),'明确要求使用自有正版材料，应用不复制真题');
+assert(get('audio-tools').innerHTML.includes('本站不提供音频')&&get('audio-tools').innerHTML.includes('没有播放按钮'),'Cambridge 明确本站无音频需用自有音频');
 get('cambridge-key').value=Array(40).fill('A').join(',');get('cambridge-book').value='Cambridge IELTS 18';get('cambridge-test').value='Test 2';
 allSelectors['[data-listen-answer]'].forEach(input=>{input.value='B'});get('listen-check-key').click();assert(get('listen-result').textContent.includes('匹配 0/40'),'Cambridge 答案核对使用本地题号答题卡/答案 key');
 const wrongs=JSON.parse(local['ielts-review-queue-v1']);
 assert(wrongs.length===40&&wrongs.every(w=>w.correctAnswer==='A')&&wrongs[0].correctAnswer==='A'&&wrongs[0].nextReviewAt,'Cambridge 答错自动进错题本并记录答案与复习时间');
 skills.find(x=>x.dataset.skill==='speaking').click();
-assert(!get('speaking-tools').hidden&&get('speech-start'),'口语练习界面可初始化');
+assert(!get('speaking-tools').hidden&&get('speech-start')&&get('speaking-tools').innerHTML.includes('speech-playback')&&get('speaking-tools').innerHTML.includes('开始录音'),'口语录音+回放界面可初始化');
+get('speech-start').click();assert(get('speech-status').textContent.includes('不支持')||get('speech-status').textContent.includes('粘贴'),'无录音/识别环境优雅降级提示');
 const sample='I am agree with this idea. People is happy because cities are safer. Yesterday I go to a shop. I enjoy this very much.';
 get('speech-transcript').value=sample;get('speech-transcript').listeners.input();
 assert(get('speech-feedback').innerHTML.includes('回答偏短')||get('speech-feedback').innerHTML.includes('重复词')||get('speech-feedback').innerHTML.includes('完整')||get('speech-feedback').innerHTML.includes('基于转写'),'口语文本实时显示建议');

@@ -353,9 +353,121 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function renderPlan(){const month=Math.max(1,Math.min(12,Number(state.selectedMonth)||1));const item=YEAR_PLAN[month-1];state.plan=monthWeekPlan(month);const select=$('#plan-month-select');if(select)select.value=String(month);const progress=$('#plan-month-progress');if(progress)progress.textContent=`已选择第 ${month}/12 月 · ${item.phase}`;const intro=$('#plan-current-focus');if(intro)intro.innerHTML=`<strong>第 ${month} 月 · ${esc(item.title)}</strong><p>${esc(item.goal)}</p><p><b>本月重点：</b>${esc(item.focus)}</p><p><b>阶段检查：</b>${esc(item.gate)}</p>`;const roadmap=$('#year-roadmap');if(roadmap)roadmap.innerHTML=YEAR_PLAN.map(m=>`<article class="roadmap-month ${m.month===month?'current':''}"><span class="roadmap-number">${String(m.month).padStart(2,'0')}</span><span class="roadmap-phase">${esc(m.phase)}</span><h4>${esc(m.title)}</h4><p>${esc(m.goal)}</p><details><summary>本月重点与过关自查</summary><p><b>训练：</b>${esc(m.focus)}</p><p><b>自查：</b>${esc(m.gate)}</p></details><button type="button" class="text-button roadmap-select" data-select-month="${m.month}">${m.month===month?'当前月份':'查看本月计划'}</button></article>`).join('');$$('[data-select-month]',roadmap||document).forEach(btn=>btn.addEventListener('click',()=>selectPlanMonth(Number(btn.dataset.selectMonth))));const grid=$('#plan-grid');grid.innerHTML=state.plan.map((p,i)=>`<article class="panel plan-day ${state.doneDays.includes(i)?'done':''}"><div class="day-number">${p.day.split(' · ')[0]}</div><div><h4>${esc(p.title)}</h4><p>${esc(p.detail)}</p></div><button class="text-button" data-toggle-day="${i}" aria-label="标记${esc(p.title)}${state.doneDays.includes(i)?'未完成':'完成'}">${state.doneDays.includes(i)?'撤销':'完成'} · ${p.minutes?`${Math.floor(p.minutes/60)}小时${p.minutes%60?`${p.minutes%60}分钟`:''}`:'休息'}</button></article>`).join('');$$('[data-toggle-day]',grid).forEach(btn=>btn.addEventListener('click',()=>{const i=Number(btn.dataset.toggleDay);state.doneDays=state.doneDays.includes(i)?state.doneDays.filter(x=>x!==i):[...state.doneDays,i];save();renderPlan();notify(state.doneDays.includes(i)?'计划已打卡，做得好！':'已撤销打卡')}))}
   function selectPlanMonth(month){state.selectedMonth=Math.max(1,Math.min(12,month));state.doneDays=[];state.plan=monthWeekPlan(state.selectedMonth);save();renderPlan()}
   function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-  function renderListeningCompanion(){const tools=$('#audio-tools');const saved=cambridgeState||{};tools.innerHTML=`<div class="cambridge-companion"><div class="cambridge-companion-head"><div><span class="eyebrow">CAMBRIDGE IELTS · ANSWER SHEET</span><h4>真题配套模式</h4></div><label>练习方式<select id="listen-mode-select"><option value="quick">应用内单题听力</option><option value="types">结构化题型练习</option><option value="cambridge" selected>自有 Cambridge IELTS 音频伴练</option></select></label></div><p class="cambridge-notice">请使用你合法拥有/借阅的 Cambridge IELTS 书籍及其配套音频。此工具不提供、上传或复制真题音频和原题，只提供 40 题答题卡、计时与答案核对。</p><div class="cambridge-book-row"><label>书册/来源<input id="cambridge-book" placeholder="例如 Cambridge IELTS 18" value="${esc(saved.book||'')}"></label><label>Test<input id="cambridge-test" placeholder="例如 Test 2" value="${esc(saved.test||'')}"></label><label>练习范围<select id="cambridge-section"><option value="full">完整 4 sections · 40 题</option>${CAMBRIDGE_SECTIONS.map(section=>`<option value="${section.number}">仅 Section ${section.number}</option>`).join('')}</select></label></div><div class="cambridge-timer-row"><span id="listen-timer-display">完整听力练习建议约 30 分钟；播放原书配套音频并自行控制进度。</span><button type="button" class="button button-outline" id="listen-timer-start">开始 30 分钟计时</button><button type="button" class="text-button" id="listen-timer-reset">重置</button></div><div class="listen-answer-sheet">${CAMBRIDGE_SECTIONS.map(section=>`<section class="listen-section" data-listen-section="${section.number}"><h5>${section.title} <small>10 题</small></h5><p>${section.hint} 常见题型：${section.types}。</p><div class="listen-answer-grid">${Array.from({length:10},(_,i)=>{const n=(section.number-1)*10+i+1;return `<label>${n}<input inputmode="text" autocomplete="off" data-listen-answer="${n}" aria-label="第 ${n} 题作答" value="${esc(saved.answers?.[n-1]||'')}"></label>`}).join('')}</div></section>`).join('')}</div><details class="answer-key-panel"><summary>输入书后答案 key 并核对（选填）</summary><p>粘贴官方答案，按逗号/空格/换行分隔 40 题。若只做一节，请仍按题号顺序输入该节 10 个答案。答案留存在本机浏览器。</p><textarea id="cambridge-key" rows="3" placeholder="例如：A, C, 14, ...">${esc(saved.key||'')}</textarea><button type="button" class="button button-dark" id="listen-check-key">核对答案</button><div id="listen-result" class="band-score-result" aria-live="polite">${esc(saved.result||'尚未核对答案')}</div></details><small class="cambridge-structure">IELTS Listening 官方结构参考：4 个部分、每部分 10 题；Part 1–2 日常社交，Part 3–4 教育培训；录音只播放一次、口音多样。本模式提供答题卡/计时，不会自动验证 Cambridge 真题题目。</small></div>`;
+
+  /* v0.1.2 audio: reliable TTS unlock + recording-first speaking (@Sam) */
+  let ttsRate=Number(localStorage.getItem('ielts-tts-rate-v1'))||0.9;
+  if(![0.75,0.9,1,1.1].includes(ttsRate))ttsRate=0.9;
+  let ttsToken=0,ttsPlaying=false;
+  function pickEnglishVoice(){
+    const voices=(window.speechSynthesis&&window.speechSynthesis.getVoices&&window.speechSynthesis.getVoices())||[];
+    const norm=v=>String(v.lang||'').replace('_','-').toLowerCase();
+    return voices.find(v=>norm(v)==='en-gb')||voices.find(v=>norm(v).startsWith('en-gb'))
+      ||voices.find(v=>norm(v)==='en-us')||voices.find(v=>norm(v).startsWith('en'))||null;
+  }
+  function splitSentences(text){
+    const parts=String(text||'').replace(/\s+/g,' ').match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g)||[];
+    return parts.map(s=>s.trim()).filter(Boolean);
+  }
+  function ttsControlsHTML(){
+    return `<div class="audio-actions"><button class="button button-dark" id="play-audio" type="button">▶ 播放示例朗读</button>`
+      +`<button class="button button-outline" id="stop-audio" type="button" disabled>■ 停止</button>`
+      +`<button class="button button-outline" id="test-audio" type="button">🔊 测试声音</button>`
+      +`<label class="tts-rate-label">语速<select id="tts-rate" aria-label="朗读语速">`
+      +[0.75,0.9,1,1.1].map(r=>`<option value="${r}"${r===ttsRate?' selected':''}>${r}×</option>`).join('')
+      +`</select></label><button class="text-button" id="toggle-transcript" type="button">显示听力脚本</button></div>`
+      +`<p class="tts-status" id="tts-status" role="status" aria-live="polite">点「测试声音」先确认能听到；iPhone 请关闭侧边静音开关并调高音量。</p>`
+      +`<details class="transcript-details" id="transcript-details" hidden><summary>听力脚本（听完再展开核对）</summary><div class="transcript-copy"></div></details>`;
+  }
+  function setTtsStatus(msg){const el=$('#tts-status');if(el)el.textContent=msg;}
+  function expandTranscript(){
+    const d=$('#transcript-details');if(d)d.hidden=false;
+    const b=$('#toggle-transcript');if(b)b.textContent='收起听力脚本';
+  }
+  function stopTTS(silent){
+    ttsToken++;ttsPlaying=false;
+    if(window.speechSynthesis)try{window.speechSynthesis.cancel()}catch(_){}
+    const stop=$('#stop-audio');if(stop)stop.disabled=true;
+    const play=$('#play-audio');if(play)play.textContent='▶ 播放示例朗读';
+    if(!silent)setTtsStatus('已停止播放。');
+  }
+  function speakText(text,opts={}){
+    const synth=window.speechSynthesis, Utter=window.SpeechSynthesisUtterance;
+    if(!synth||!Utter){
+      setTtsStatus('此浏览器不支持语音合成（TTS），已展开脚本，请照脚本练习或换 Safari/Chrome 打开。');
+      expandTranscript();notify('浏览器不支持语音合成，已展开脚本');return;
+    }
+    const sentences=splitSentences(text);
+    if(!sentences.length){setTtsStatus('没有可朗读的文本。');return;}
+    const token=++ttsToken;
+    /* iOS unlock: resume + cancel inside the tap handler, then queue sentences */
+    try{synth.resume()}catch(_){}
+    try{synth.cancel()}catch(_){}
+    const begin=()=>{
+      if(token!==ttsToken)return;
+      const voice=pickEnglishVoice();
+      ttsPlaying=true;
+      const stop=$('#stop-audio');if(stop)stop.disabled=false;
+      const play=$('#play-audio');if(play)play.textContent='↻ 重播';
+      setTtsStatus(voice?`正在朗读（${voice.lang} · ${ttsRate}×）…没声音请关 iPhone 静音开关、调高音量。`
+        :'正在朗读（系统默认语音）…没声音请关 iPhone 静音开关、调高音量。');
+      let index=0,started=false;
+      const watchdog=setTimeout(()=>{
+        if(token===ttsToken&&ttsPlaying&&!started){
+          setTtsStatus('朗读没有启动：请关 iPhone 静音开关、调高音量，再点「测试声音」；仍无声已展开脚本兜底。');
+          expandTranscript();
+        }
+      },2500);
+      const next=()=>{
+        if(token!==ttsToken)return;
+        if(index>=sentences.length){
+          clearTimeout(watchdog);ttsPlaying=false;
+          const s=$('#stop-audio');if(s)s.disabled=true;
+          setTtsStatus(opts.test?'测试声音播放完毕，能听到就说明声音正常。':'朗读完毕，可点「重播」再听一遍。');
+          return;
+        }
+        const u=new Utter(sentences[index++]);
+        u.lang=voice?voice.lang:'en-GB';if(voice)u.voice=voice;
+        u.rate=ttsRate;u.volume=1;u.pitch=1;
+        u.onstart=()=>{started=true;clearTimeout(watchdog);};
+        u.onend=()=>next();
+        u.onerror=event=>{
+          clearTimeout(watchdog);
+          if(token!==ttsToken||event.error==='canceled'||event.error==='interrupted')return;
+          ttsPlaying=false;const s=$('#stop-audio');if(s)s.disabled=true;
+          setTtsStatus(`朗读失败（${event.error||'未知错误'}），已展开脚本兜底；请关静音开关、调高音量后点「测试声音」重试。`);
+          expandTranscript();
+        };
+        try{synth.resume()}catch(_){}
+        synth.speak(u);
+      };
+      next();
+    };
+    const voices=synth.getVoices?synth.getVoices():[];
+    if(voices&&voices.length){begin();return;}
+    /* voices not loaded yet (common on iOS): wait briefly for voiceschanged */
+    setTtsStatus('正在加载语音…');
+    let done=false;
+    const finish=()=>{if(done)return;done=true;begin();};
+    if('onvoiceschanged' in synth){
+      const prev=synth.onvoiceschanged;
+      synth.onvoiceschanged=()=>{if(prev)try{prev()}catch(_){} finish();};
+    }
+    setTimeout(finish,700);
+  }
+  function wireTTS(getText,transcriptText){
+    const copy=$('#transcript-details .transcript-copy');
+    if(copy)copy.textContent=transcriptText;
+    const play=$('#play-audio'),stop=$('#stop-audio'),test=$('#test-audio'),rate=$('#tts-rate'),toggle=$('#toggle-transcript');
+    if(play)play.addEventListener('click',()=>speakText(getText()));
+    if(stop)stop.addEventListener('click',()=>stopTTS());
+    if(test)test.addEventListener('click',()=>speakText('This is a sound test, if you can hear this, listening audio is working.',{test:true}));
+    if(rate)rate.addEventListener('change',event=>{ttsRate=Number(event.target.value)||0.9;try{localStorage.setItem('ielts-tts-rate-v1',String(ttsRate))}catch(_){}setTtsStatus(`语速已设为 ${ttsRate}×，点播放生效。`);});
+    if(toggle)toggle.addEventListener('click',()=>{const d=$('#transcript-details');d.hidden=!d.hidden;toggle.textContent=d.hidden?'显示听力脚本':'收起听力脚本';});
+    if(window.speechSynthesis&&window.speechSynthesis.getVoices)window.speechSynthesis.getVoices();
+  }
+  function renderListeningCompanion(){const tools=$('#audio-tools');const saved=cambridgeState||{};tools.innerHTML=`<div class="cambridge-companion"><div class="cambridge-companion-head"><div><span class="eyebrow">CAMBRIDGE IELTS · ANSWER SHEET</span><h4>真题配套模式</h4></div><label>练习方式<select id="listen-mode-select"><option value="quick">应用内单题听力</option><option value="types">结构化题型练习</option><option value="cambridge" selected>自有 Cambridge IELTS 音频伴练</option></select></label></div><p class="cambridge-notice">⚠️ 本站不提供音频、没有播放按钮：请用你自己的播放器播放合法拥有/借阅的 Cambridge IELTS 配套音频，本页只提供 40 题答题卡、计时与答案核对，也不上传或复制真题。想听应用内朗读请切到「应用内单题听力」。</p><div class="cambridge-book-row"><label>书册/来源<input id="cambridge-book" placeholder="例如 Cambridge IELTS 18" value="${esc(saved.book||'')}"></label><label>Test<input id="cambridge-test" placeholder="例如 Test 2" value="${esc(saved.test||'')}"></label><label>练习范围<select id="cambridge-section"><option value="full">完整 4 sections · 40 题</option>${CAMBRIDGE_SECTIONS.map(section=>`<option value="${section.number}">仅 Section ${section.number}</option>`).join('')}</select></label></div><div class="cambridge-timer-row"><span id="listen-timer-display">完整听力练习建议约 30 分钟；播放原书配套音频并自行控制进度。</span><button type="button" class="button button-outline" id="listen-timer-start">开始 30 分钟计时</button><button type="button" class="text-button" id="listen-timer-reset">重置</button></div><div class="listen-answer-sheet">${CAMBRIDGE_SECTIONS.map(section=>`<section class="listen-section" data-listen-section="${section.number}"><h5>${section.title} <small>10 题</small></h5><p>${section.hint} 常见题型：${section.types}。</p><div class="listen-answer-grid">${Array.from({length:10},(_,i)=>{const n=(section.number-1)*10+i+1;return `<label>${n}<input inputmode="text" autocomplete="off" data-listen-answer="${n}" aria-label="第 ${n} 题作答" value="${esc(saved.answers?.[n-1]||'')}"></label>`}).join('')}</div></section>`).join('')}</div><details class="answer-key-panel"><summary>输入书后答案 key 并核对（选填）</summary><p>粘贴官方答案，按逗号/空格/换行分隔 40 题。若只做一节，请仍按题号顺序输入该节 10 个答案。答案留存在本机浏览器。</p><textarea id="cambridge-key" rows="3" placeholder="例如：A, C, 14, ...">${esc(saved.key||'')}</textarea><button type="button" class="button button-dark" id="listen-check-key">核对答案</button><div id="listen-result" class="band-score-result" aria-live="polite">${esc(saved.result||'尚未核对答案')}</div></details><small class="cambridge-structure">IELTS Listening 官方结构参考：4 个部分、每部分 10 题；Part 1–2 日常社交，Part 3–4 教育培训；录音只播放一次、口音多样。本模式提供答题卡/计时，不会自动验证 Cambridge 真题题目。</small></div>`;
     $('#listen-mode-select').value='cambridge';$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});$('#cambridge-section').value=saved.section||'full';$('#cambridge-section').addEventListener('change',event=>{const selected=event.target.value;$$('[data-listen-section]').forEach(part=>part.hidden=selected!=='full'&&part.dataset.listenSection!==selected);markCambridgeDirty()});$$('[data-listen-answer]').forEach(input=>input.addEventListener('input',()=>saveCambridgeInputs()));['cambridge-book','cambridge-test','cambridge-key'].forEach(id=>$( '#'+id).addEventListener('input',()=>saveCambridgeInputs()));$('#listen-timer-start').addEventListener('click',startListeningTimer);$('#listen-timer-reset').addEventListener('click',resetListeningTimer);$('#listen-check-key').addEventListener('click',checkListeningKey);$('#question-content').textContent='本地语音合成只是原练习的辅助朗读，不能代替 Cambridge IELTS 原音频。请用你自己的真题材料完成正式模拟。';$('#answer-area').innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true;$('#feedback').textContent='';$('#feedback').className='feedback';const selected=$('#cambridge-section');$$('[data-listen-section]').forEach(part=>part.hidden=selected.value!=='full'&&part.dataset.listenSection!==selected.value)}
-  function renderListeningTypes(){const tools=$('#audio-tools'),item=LISTENING_TYPES[listenType];tools.innerHTML=`<div class="listening-type-workbench"><div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick">应用内原创快速练习</option><option value="types" selected>原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><label>题型<select id="listen-type-select">${Object.entries(LISTENING_TYPES).map(([key,value])=>`<option value="${key}">${value.title}</option>`).join('')}</select></label></div><p class="original-content-note">以下均为原创短练习，借鉴常见题型，不是 IELTS/Cambridge 真题。</p><article class="listen-type-prompt"><h4>${esc(item.title)}</h4><p>${esc(item.text)}</p><b>${esc(item.question)}</b>${item.options?`<div class="listen-type-options">${item.options.map((option,i)=>`<label><input type="radio" name="listen-type-answer" value="${esc(option)}"> ${String.fromCharCode(65+i)}. ${esc(option)}</label>`).join('')}</div>`:`<input id="listen-type-free" class="short-answer" placeholder="输入答案" aria-label="听力题答案">`}<button type="button" id="listen-type-check" class="button button-dark">核对答案</button><p id="listen-type-feedback" class="band-score-result" aria-live="polite">先作答后查看解释。</p><button type="button" id="listen-type-miss" class="text-button">加入错题复盘</button><button type="button" id="listen-type-next" class="text-button">换一道原创题</button></article></div>`;$('#listen-mode-select').value='types';$('#listen-type-select').value=listenType;$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});$('#listen-type-select').addEventListener('change',event=>{listenType=event.target.value;persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)});$('#listen-type-check').addEventListener('click',()=>{const given=item.options?$('input[name="listen-type-answer"]:checked')?.value:$('#listen-type-free').value.trim();if(!given){notify('先提交一个答案');return}const correct=String(given).trim().toLowerCase()===item.answer.toLowerCase()||(!item.options&&String(given).trim().toLowerCase().includes('glove'));const feedback=$('#listen-type-feedback');feedback.textContent=`${correct?'答对了。':'再听/阅读一次。'} ${item.explain}`;feedback.dataset.correct=correct?'true':'false';recordAttempt('listening','listening-type',item.title,correct?1:0,1);if(!correct)recordMissed({title:item.title,explain:item.explain,answer:item.answer},'答案未匹配；复习关键词和限定条件。',{skill:'listening',myAnswer:String(given),correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}})});$('#listen-type-miss').addEventListener('click',()=>recordMissed({title:item.title,explain:item.explain,answer:item.answer},'手动标记为需复习。',{skill:'listening',correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}}));$('#listen-type-next').addEventListener('click',()=>{const keys=Object.keys(LISTENING_TYPES);listenType=keys[(keys.indexOf(listenType)+1)%keys.length];persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)})}
+  function renderListeningTypes(){const tools=$('#audio-tools'),item=LISTENING_TYPES[listenType];tools.innerHTML=`<div class="listening-type-workbench"><div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick">应用内原创快速练习</option><option value="types" selected>原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><label>题型<select id="listen-type-select">${Object.entries(LISTENING_TYPES).map(([key,value])=>`<option value="${key}">${value.title}</option>`).join('')}</select></label></div><p class="original-content-note">以下均为原创短练习，借鉴常见题型，不是 IELTS/Cambridge 真题。先点播放听，再作答；脚本默认折叠。</p>${ttsControlsHTML()}<article class="listen-type-prompt"><h4>${esc(item.title)}</h4><b>${esc(item.question)}</b>${item.options?`<div class="listen-type-options">${item.options.map((option,i)=>`<label><input type="radio" name="listen-type-answer" value="${esc(option)}"> ${String.fromCharCode(65+i)}. ${esc(option)}</label>`).join('')}</div>`:`<input id="listen-type-free" class="short-answer" placeholder="输入答案" aria-label="听力题答案">`}<button type="button" id="listen-type-check" class="button button-dark">核对答案</button><p id="listen-type-feedback" class="band-score-result" aria-live="polite">先作答后查看解释。</p><button type="button" id="listen-type-miss" class="text-button">加入错题复盘</button><button type="button" id="listen-type-next" class="text-button">换一道原创题</button></article></div>`;$('#listen-mode-select').value='types';$('#listen-type-select').value=listenType;$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});$('#listen-type-select').addEventListener('change',event=>{listenType=event.target.value;persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)});wireTTS(()=>item.text,item.text);$('#listen-type-check').addEventListener('click',()=>{const given=item.options?$('input[name="listen-type-answer"]:checked')?.value:$('#listen-type-free').value.trim();if(!given){notify('先提交一个答案');return}const correct=String(given).trim().toLowerCase()===item.answer.toLowerCase()||(!item.options&&String(given).trim().toLowerCase().includes('glove'));const feedback=$('#listen-type-feedback');feedback.textContent=`${correct?'答对了。':'再听/阅读一次。'} ${item.explain}`;feedback.dataset.correct=correct?'true':'false';recordAttempt('listening','listening-type',item.title,correct?1:0,1);if(!correct)recordMissed({title:item.title,explain:item.explain,answer:item.answer},'答案未匹配；复习关键词和限定条件。',{skill:'listening',myAnswer:String(given),correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}})});$('#listen-type-miss').addEventListener('click',()=>recordMissed({title:item.title,explain:item.explain,answer:item.answer},'手动标记为需复习。',{skill:'listening',correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}}));$('#listen-type-next').addEventListener('click',()=>{const keys=Object.keys(LISTENING_TYPES);listenType=keys[(keys.indexOf(listenType)+1)%keys.length];persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)})}
   function saveCambridgeInputs(){const answers=Array.from({length:40},(_,i)=>$(`[data-listen-answer="${i+1}"]`)?.value||'');cambridgeState={...cambridgeState,book:$('#cambridge-book')?.value||'',test:$('#cambridge-test')?.value||'',section:$('#cambridge-section')?.value||'full',answers,key:$('#cambridge-key')?.value||'',result:(cambridgeState&&cambridgeState.result)||'尚未核对答案'};persist()}
   function markCambridgeDirty(){const result=$('#listen-result');if(result)result.textContent='答案或来源已更改，请重新核对。';saveCambridgeInputs()}
   function checkListeningKey(){const key=$('#cambridge-key').value.trim().split(/[,;\n]+/).map(answer=>answer.trim()).filter(Boolean);const section=$('#cambridge-section').value;const start=section==='full'?1:(Number(section)-1)*10+1;const count=section==='full'?40:10;if(key.length!==count){notify(`请按题号输入 ${count} 个答案`);return}let correct=0,attempted=0;const comparisons=[];for(let i=0;i<count;i++){const number=start+i;const input=$(`[data-listen-answer="${number}"]`);const given=(input?.value||'').trim().toLowerCase().replace(/\s+/g,' ');const expected=key[i].trim().toLowerCase().replace(/\s+/g,' ');if(given)attempted++;if(given&&given===expected)correct++;comparisons.push(`${number}:${given||'—'}/${expected}`)}const result=`已作答 ${attempted}/${count}；匹配 ${correct}/${count}。仅为你输入的答案 key 比较，原书/题目与音频未校验，也不据此估算 band。`;$('#listen-result').textContent=result;saveCambridgeInputs();cambridgeState.result=result;cambridgeState.review=comparisons;persist();for(let i=0;i<count;i++){const number=start+i;const given=($(`[data-listen-answer="${number}"]`)?.value||'').trim();const expected=key[i].trim();if(given.toLowerCase().replace(/\s+/g,' ')!==expected.toLowerCase().replace(/\s+/g,' '))recordMissed({title:`Cambridge ${cambridgeState.book||''} ${cambridgeState.test||''} 第 ${number} 题`.trim(),explain:'对照原书答案 key 复核定位与拼写。',answer:expected},'Cambridge 答题卡核对错误。',{skill:'listening',id:`cambridge-${cambridgeState.book||''}-${cambridgeState.test||''}-${number}`,myAnswer:given,correctAnswer:expected,redo:{skill:'listening',listenView:'cambridge'}})}recordAttempt('listening','cambridge',`Cambridge 答题卡 ${cambridgeState.book||''} ${cambridgeState.test||''}`.trim(),correct,count);}
@@ -369,13 +481,127 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function renderWritingChecks(keys){const container=$('#writing-selfcheck');container.innerHTML=keys.map(key=>`<fieldset><legend>${WRITING_TASKS[key].title} · 自检（不计分）</legend>${WRITING_TASKS[key].checks.map((item,i)=>`<label><input type="checkbox" data-writing-check="${key}-${i}"> ${item}</label>`).join('')}</fieldset>`).join('')}
   function wireWritingTimer(minutes){if(writingTimer)clearInterval(writingTimer);let remaining=minutes*60;const display=$('#writing-timer-display');const start=$('#writing-start'),stop=$('#writing-stop'),reset=$('#writing-reset');const update=()=>{display.textContent=`${String(Math.floor(remaining/60)).padStart(2,'0')}:${String(remaining%60).padStart(2,'0')} · ${remaining===0?'时间到':'计时中'}`;if(remaining===0){clearInterval(writingTimer);writingTimer=null;start.disabled=false;notify('写作练习时间到；请保存或检查草稿。')}};const pause=()=>{if(writingTimer){clearInterval(writingTimer);writingTimer=null;start.disabled=false;display.textContent=`${String(Math.floor(remaining/60)).padStart(2,'0')}:${String(remaining%60).padStart(2,'0')} · 已暂停`}};start.disabled=false;display.textContent=`${String(minutes).padStart(2,'0')}:00 · 尚未开始`;start.addEventListener('click',()=>{if(writingTimer)return;startPracticeTimer('writing',writingView);start.disabled=true;display.textContent='计时中…';writingTimer=setInterval(()=>{remaining=Math.max(0,remaining-1);update()},1000)});stop.addEventListener('click',pause);reset.addEventListener('click',()=>{pause();remaining=minutes*60;display.textContent=`${String(minutes).padStart(2,'0')}:00 · 已重置`;start.disabled=false})}
   function exportWritingDrafts(){const saved=writingDrafts;const text=Object.entries(saved).map(([key,value])=>`## ${WRITING_TASKS[key]?.title||key}\n${value}`).join('\n\n');const blob=new Blob([text],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ielts-writing-drafts.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('写作草稿已导出')}
-  function renderQuestion(){startPracticeTimer(skill==='listening'?listenView:skill,QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length].title);if(skill!=='writing'&&writingTimer){clearInterval(writingTimer);writingTimer=null}if(skill!=='listening'&&listenCountdown){clearInterval(listenCountdown);listenCountdown=null}const list=QUESTIONS[skill],q=list[indexes[skill]%list.length];answered=false;if(activeRecognition)stopSpeechPractice();if(window.speechSynthesis)window.speechSynthesis.cancel();$('#practice-kicker').textContent=`${skill.toUpperCase()} · PRACTICE`;$('#question-count').textContent=`练习 ${indexes[skill]%list.length+1} / ${list.length}`;$('#question-title').textContent=q.title;const tools=$('#audio-tools');tools.innerHTML='';const writingTools=$('#writing-tools');writingTools.hidden=true;writingTools.innerHTML='';$('#check-answer').hidden=false;$('#next-question').hidden=false;const speakingTools=$('#speaking-tools');speakingTools.innerHTML='';speakingTools.hidden=true;if(skill==='speaking'){ $('#question-content').textContent=q.text;speakingTools.hidden=false;speakingTools.innerHTML='<div class="speech-controls"><button class="button button-dark" id="speech-start" type="button">● 开始口语练习</button><button class="button button-outline" id="speech-stop" type="button" disabled>停止并分析</button><span class="speech-status" id="speech-status" role="status">录音/识别前需由浏览器请求麦克风权限。</span></div><p class="speech-privacy">语音识别由当前浏览器/平台提供。此示例不上传或保存音频；不同浏览器支持情况不同，识别服务是否离线取决于浏览器和系统。</p><label class="field-label" for="speech-transcript">识别转写（可编辑，也可直接粘贴文字）</label><textarea id="speech-transcript" rows="5" placeholder="开始口语练习后，识别文本会显示在这里；也可粘贴自己的回答获取提示。"></textarea><div class="speech-feedback" id="speech-feedback" aria-live="polite"></div>';$('#speech-start').addEventListener('click',()=>startSpeechPractice());$('#speech-stop').addEventListener('click',()=>stopSpeechPractice());$('#speech-transcript').addEventListener('input',()=>{const feedback=analyseSpeaking($('#speech-transcript').value);$('#speech-feedback').innerHTML=feedback.html})}else if(skill==='listening'){if(listenView==='cambridge'){renderListeningCompanion()}else if(listenView==='types'){renderListeningTypes()}else{tools.innerHTML=`<div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick">应用内原创快速练习</option><option value="types" selected>原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><div class="audio-actions"><button class="button button-dark" id="play-audio" type="button">▶ 播放示例朗读</button><button class="text-button" id="toggle-transcript" type="button">显示听力脚本</button><span class="audio-note">浏览器语音合成；非原生听力音轨</span></div><details class="transcript-details" id="transcript-details" hidden><summary>原创练习脚本</summary><div class="transcript-copy"></div></details></div>`;$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});$('#play-audio').addEventListener('click',()=>{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){notify('此浏览器未提供语音合成；可展开脚本练习。');return}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(q.audio);utterance.lang='en-GB';window.speechSynthesis.speak(utterance)});$('#toggle-transcript').addEventListener('click',()=>{const details=$('#transcript-details');details.hidden=!details.hidden;$('#toggle-transcript').textContent=details.hidden?'显示听力脚本':'收起听力脚本'});$('#transcript-details .transcript-copy').textContent=q.text.replace(/^听力脚本（先尝试作答，再展开核对）\n/,'')}}else if(skill==='writing'){renderWritingMode()}else $('#question-content').textContent=q.text;$('#feedback').className='feedback';$('#feedback').textContent='';const area=$('#answer-area');if(skill==='writing'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true}else if(q.choices){area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><div class="choice-list">${q.choices.map(choice=>`<label class="choice"><input type="radio" name="answer" value="${esc(choice)}"><span>${esc(choice)}</span></label>`).join('')}</div>`}else if(q.type!=='speaking')area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><textarea class="short-answer" id="free-response" rows="4" placeholder="在这里写下你的想法…"></textarea>`;if(skill==='listening'&&listenView==='cambridge'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true}else $('#check-answer').textContent=q.answer?'检查答案 →':'查看自检提示 →';if(skill==='writing'||(skill==='listening'&&listenView==='cambridge'))$('#question-content').textContent='';}
+  function renderQuestion(){startPracticeTimer(skill==='listening'?listenView:skill,QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length].title);if(skill!=='writing'&&writingTimer){clearInterval(writingTimer);writingTimer=null}if(skill!=='listening'&&listenCountdown){clearInterval(listenCountdown);listenCountdown=null}const list=QUESTIONS[skill],q=list[indexes[skill]%list.length];answered=false;stopTTS(true);cleanupSpeech();$('#practice-kicker').textContent=`${skill.toUpperCase()} · PRACTICE`;$('#question-count').textContent=`练习 ${indexes[skill]%list.length+1} / ${list.length}`;$('#question-title').textContent=q.title;const tools=$('#audio-tools');tools.innerHTML='';const writingTools=$('#writing-tools');writingTools.hidden=true;writingTools.innerHTML='';$('#check-answer').hidden=false;$('#next-question').hidden=false;const speakingTools=$('#speaking-tools');speakingTools.innerHTML='';speakingTools.hidden=true;if(skill==='speaking'){ $('#question-content').textContent=q.text;speakingTools.hidden=false;speakingTools.innerHTML='<div class="speech-controls"><button class="button button-dark" id="speech-start" type="button">● 开始录音</button><button class="button button-outline" id="speech-stop" type="button" disabled>停止并回放</button><span class="speech-timer" id="speech-timer">00:00</span><span class="speech-status" id="speech-status" role="status">点「开始录音」后允许麦克风权限；录音只在本机回放，不上传、不落库。</span></div><audio id="speech-playback" class="speech-playback" controls hidden></audio><p class="speech-privacy">优先录音+回放自听；浏览器支持语音识别时同步转写（iPhone Safari 可能不支持识别，但录音回放可用）。识别服务是否离线取决于浏览器和系统；录音不上传、默认不保存，刷新即消失。</p><label class="field-label" for="speech-transcript">识别转写（可编辑，也可直接粘贴文字）</label><textarea id="speech-transcript" rows="5" placeholder="录音时识别文本会显示在这里（若支持）；也可粘贴自己的回答获取提示。"></textarea><div class="speech-feedback" id="speech-feedback" aria-live="polite"></div>';$('#speech-start').addEventListener('click',()=>startSpeechPractice());$('#speech-stop').addEventListener('click',()=>stopSpeechPractice());$('#speech-transcript').addEventListener('input',()=>{const feedback=analyseSpeaking($('#speech-transcript').value);$('#speech-feedback').innerHTML=feedback.html})}else if(skill==='listening'){if(listenView==='cambridge'){renderListeningCompanion()}else if(listenView==='types'){renderListeningTypes()}else{tools.innerHTML=`<div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick" selected>应用内原创快速练习</option><option value="types">原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><span class="audio-note">浏览器语音合成朗读原创脚本，非真题音轨</span></div>${ttsControlsHTML()}`;$('#listen-mode-select').value='quick';$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});wireTTS(()=>q.audio,q.text.replace(/^听力脚本（先尝试作答，再展开核对）\n/,''));}}else if(skill==='writing'){renderWritingMode()}else $('#question-content').textContent=q.text;$('#feedback').className='feedback';$('#feedback').textContent='';const area=$('#answer-area');if(skill==='writing'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true}else if(q.choices){area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><div class="choice-list">${q.choices.map(choice=>`<label class="choice"><input type="radio" name="answer" value="${esc(choice)}"><span>${esc(choice)}</span></label>`).join('')}</div>`}else if(q.type!=='speaking')area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><textarea class="short-answer" id="free-response" rows="4" placeholder="在这里写下你的想法…"></textarea>`;if(skill==='listening'&&listenView==='cambridge'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true}else $('#check-answer').textContent=q.answer?'检查答案 →':'查看自检提示 →';if(skill==='writing'||(skill==='listening'&&listenView==='cambridge'))$('#question-content').textContent='';}
   function checkAnswer(){const q=QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length];const fb=$('#feedback');if(answered){fb.textContent=`参考：${q.explain}`;fb.className='feedback good';return}if(q.answer){const selected=$('input[name="answer"]:checked');if(!selected){notify('先选择一个答案');return}const good=selected.value.toLowerCase()===q.answer.toLowerCase();fb.textContent=(good?'答对了！':'再想一想。')+` ${q.explain}`;fb.className=`feedback ${good?'good':'try'}`;recordAttempt(skill,'practice',q.title,good?1:0,1);if(!good)recordMissed(q,'答错；复习时重新定位原文证据。',{myAnswer:selected.value,correctAnswer:q.answer})}else{const value=$('#free-response').value.trim();if(value.length<10){notify('先写几句想法，再查看自检提示');return}fb.textContent=q.explain;fb.className='feedback good';recordAttempt(skill,'practice',q.title,0,0)}answered=true;$('#check-answer').textContent='再看自检提示 ↻'}
 
   let activeRecognition=null;
   function analyseSpeaking(raw){const text=String(raw||'').trim();if(!text)return{html:'<p class="speech-hint">转写文本出现后，这里会给出基于文本的练习提示；没有麦克风时也可以粘贴回答。</p>',issues:[]};const words=text.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)||[];const sentences=text.split(/[.!?]+/).map(v=>v.trim()).filter(Boolean);const lower=words.map(w=>w.toLowerCase());const issues=[];const correctionRules=[[/\bI am agree\b/gi,'I agree'],[/\bpeople is\b/gi,'people are'],[/\bhe go\b/gi,'he goes'],[/\bshe go\b/gi,'she goes'],[/\byesterday I go\b/gi,'yesterday I went'],[/\bdiscuss about\b/gi,'discuss'],[/\bmore better\b/gi,'better'],[/\bvery enjoy\b/gi,'really enjoy'],[/\bI have went\b/gi,'I have gone'],[/\bshe have\b/gi,'she has'],[/\bhe have\b/gi,'he has']];for(const [pattern,replacement] of correctionRules){if(pattern.test(text)){const matched=text.match(pattern)?.[0]||'';issues.push(`表达修正示例： “${esc(matched)}” → “${esc(replacement)}”（请结合原意自行核对）。`);pattern.lastIndex=0}}if(words.length<35)issues.push('回答偏短：可进一步解释原因，并补一个具体经历或例子。');if(sentences.length<3)issues.push('尝试用至少 3 句展开：直接回答、补充背景、解释感受/结果。');if(words.length>=50&&new Set(lower).size/words.length<0.38)issues.push('同一词重复较多：检查能否用更准确的表达或代词避免重复。');if(words.length>=20&&!/\b(because|so|therefore|as a result|which|that|for example|for instance|although|however)\b/i.test(text))issues.push('可加入清晰的解释、例子或对比连接表达，让观点关系更明确。');const fillers=(text.match(/\b(um+|uh+|erm|you know|like)\b/gi)||[]).length;if(fillers>=3)issues.push(`文本中识别到约 ${fillers} 处填充词；回听时留意停顿是否影响表达。`);const tokens=text.match(/\b[A-Za-z]+(?:['’-][A-Za-z]+)*\b/g)||[];for(let i=0;i<tokens.length-1;i++){if(tokens[i].toLowerCase()===tokens[i+1].toLowerCase()&&tokens[i].length>2){issues.push(`留意连续重复词 “${esc(tokens[i])}”，录音中确认是否为口误。`);break}}if(!issues.length)issues.push('这段转写结构较完整。再听录音，检查重音、语速、发音清晰度及语法准确性。');const html=`<h4>练习型反馈（非官方分数）</h4><ul>${issues.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p>依据：${words.length} 个识别单词、约 ${sentences.length} 个句子。此工具不能可靠判定发音、语调或真实语法表现。</p>`;return{html,issues,words:words.length,sentences:sentences.length}}
-  function startSpeechPractice(){const status=$('#speech-status'),start=$('#speech-start'),stop=$('#speech-stop');const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Ctor){status.textContent='当前浏览器未提供语音识别。可在下方粘贴口语转写继续获取练习提示。';notify('此浏览器不支持语音识别；可粘贴文字继续');return}try{const recognition=new Ctor();activeRecognition=recognition;recognition.lang='en-GB';recognition.continuous=true;recognition.interimResults=true;recognition.onstart=()=>{status.textContent='正在聆听…请用英语回答；结束时点击“停止并分析”。';start.disabled=true;stop.disabled=false};recognition.onresult=event=>{let finalText='',interim='';for(let i=event.resultIndex;i<event.results.length;i++){const piece=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=piece+' ';else interim+=piece}const field=$('#speech-transcript');if(finalText)field.value=(field.value+' '+finalText).trim();status.textContent=interim?`识别中：${interim}`:'正在聆听…';const result=analyseSpeaking(field.value);$('#speech-feedback').innerHTML=result.html};recognition.onerror=event=>{status.textContent=event.error==='not-allowed'?'麦克风权限未获允许。可手动粘贴文本继续。':`语音识别暂不可用（${event.error}）。可手动粘贴文本继续。`;start.disabled=false;stop.disabled=true};recognition.onend=()=>{status.textContent='练习已结束。复核转写后可编辑文本，再查看反馈。';start.disabled=false;stop.disabled=true;activeRecognition=null;const result=analyseSpeaking($('#speech-transcript').value);$('#speech-feedback').innerHTML=result.html};recognition.start()}catch(_){activeRecognition=null;status.textContent='无法启动语音识别；请检查浏览器/系统麦克风支持，或手动粘贴转写。';start.disabled=false;stop.disabled=true}}
-  function stopSpeechPractice(){if(activeRecognition){$('#speech-status').textContent='正在停止并整理识别文本…';try{activeRecognition.stop()}catch(_){activeRecognition=null}}}
+  let mediaRecorder=null,mediaStream=null,recordChunks=[],recordTimer=null,recordStartedAt=0,playbackURL=null;
+  function setSpeechUI(recording,status){
+    const start=$('#speech-start'),stop=$('#speech-stop'),st=$('#speech-status');
+    if(start)start.disabled=!!recording;
+    if(stop)stop.disabled=!recording;
+    if(st&&status)st.textContent=status;
+  }
+  function cleanupSpeech(){
+    if(recordTimer){clearInterval(recordTimer);recordTimer=null;}
+    if(mediaRecorder&&mediaRecorder.state!=='inactive'){try{mediaRecorder.stop()}catch(_){}}
+    mediaRecorder=null;
+    if(mediaStream){mediaStream.getTracks().forEach(t=>{try{t.stop()}catch(_){}});mediaStream=null;}
+    if(activeRecognition){try{activeRecognition.stop()}catch(_){} activeRecognition=null;}
+    if(playbackURL){try{URL.revokeObjectURL(playbackURL)}catch(_){} playbackURL=null;}
+  }
+  function startRecognition(){
+    const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Ctor)return false;
+    try{
+      const recognition=new Ctor();activeRecognition=recognition;
+      recognition.lang='en-GB';recognition.continuous=true;recognition.interimResults=true;
+      recognition.onresult=event=>{
+        let finalText='',interim='';
+        for(let k=event.resultIndex;k<event.results.length;k++){
+          const piece=event.results[k][0].transcript;
+          if(event.results[k].isFinal)finalText+=piece+' ';else interim+=piece;
+        }
+        const field=$('#speech-transcript');
+        if(field&&finalText)field.value=(field.value+' '+finalText).trim();
+        if(field){const r=analyseSpeaking(field.value);const fb=$('#speech-feedback');if(fb)fb.innerHTML=r.html;}
+        const st=$('#speech-status');
+        if(st&&interim)st.textContent=`录音中 · 识别中：${interim}`;
+      };
+      recognition.onerror=event=>{
+        activeRecognition=null;
+        const st=$('#speech-status');
+        if(st&&mediaRecorder)st.textContent=`录音中（语音识别不可用：${event.error}，可回放自听或粘贴转写）。`;
+      };
+      recognition.onend=()=>{activeRecognition=null;};
+      recognition.start();return true;
+    }catch(_){activeRecognition=null;return false;}
+  }
+  async function startSpeechPractice(){
+    cleanupSpeech();
+    const nav=window.navigator||{};const canRecord=!!(nav.mediaDevices&&nav.mediaDevices.getUserMedia&&window.MediaRecorder);
+    const canRecognize=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+    if(!canRecord&&!canRecognize){
+      setSpeechUI(false,'此浏览器不支持录音和语音识别。可在下方粘贴口语转写继续获取练习提示，或换 Safari/Chrome 打开。');
+      notify('浏览器不支持录音/识别；可粘贴文字继续');return;
+    }
+    if(!canRecord){
+      setSpeechUI(true,'正在启动语音识别…请用英语回答，结束点「停止并回放」。');
+      if(!startRecognition())setSpeechUI(false,'语音识别启动失败，可粘贴转写继续。');
+      return;
+    }
+    setSpeechUI(true,'正在请求麦克风权限…请点「允许」。');
+    try{
+      mediaStream=await nav.mediaDevices.getUserMedia({audio:true});
+    }catch(err){
+      const name=err&&err.name;
+      setSpeechUI(false,name==='NotAllowedError'||name==='SecurityError'
+        ?'麦克风权限被拒绝：请在浏览器地址栏/设置里允许麦克风后重试；也可粘贴转写继续。'
+        :`无法打开麦克风（${name||'未知错误'}），可粘贴转写继续。`);
+      notify('麦克风未打开，可粘贴文字继续');return;
+    }
+    try{
+      const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg']
+        .find(m=>window.MediaRecorder.isTypeSupported&&window.MediaRecorder.isTypeSupported(m));
+      mediaRecorder=new window.MediaRecorder(mediaStream,mime?{mimeType:mime}:undefined);
+    }catch(_){
+      try{mediaRecorder=new window.MediaRecorder(mediaStream);}catch(__){
+        cleanupSpeech();setSpeechUI(false,'录音启动失败，可粘贴转写继续。');return;
+      }
+    }
+    recordChunks=[];
+    mediaRecorder.ondataavailable=event=>{if(event.data&&event.data.size)recordChunks.push(event.data);};
+    mediaRecorder.onstop=()=>{
+      if(recordTimer){clearInterval(recordTimer);recordTimer=null;}
+      if(mediaStream){mediaStream.getTracks().forEach(t=>{try{t.stop()}catch(_){}});mediaStream=null;}
+      const type=(mediaRecorder&&mediaRecorder.mimeType)||'audio/mp4';
+      mediaRecorder=null;
+      const blob=new Blob(recordChunks,{type});recordChunks=[];
+      const player=$('#speech-playback');
+      if(player&&blob.size){
+        if(playbackURL)try{URL.revokeObjectURL(playbackURL)}catch(_){}
+        playbackURL=URL.createObjectURL(blob);
+        player.src=playbackURL;player.hidden=false;
+      }
+      setSpeechUI(false,blob.size?'录音完成，点下方播放器回放自听；转写可编辑后看反馈。录音不上传、不保存。':'没有录到声音，请检查麦克风后重试。');
+      const field=$('#speech-transcript');
+      if(field){const r=analyseSpeaking(field.value);const fb=$('#speech-feedback');if(fb)fb.innerHTML=r.html;}
+    };
+    mediaRecorder.start(250);
+    recordStartedAt=Date.now();
+    const timerEl=$('#speech-timer');if(timerEl)timerEl.textContent='00:00';
+    recordTimer=setInterval(()=>{
+      const sec=Math.floor((Date.now()-recordStartedAt)/1000);
+      const el=$('#speech-timer');
+      if(el)el.textContent=`${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+    },500);
+    const recognizing=startRecognition();
+    setSpeechUI(true,recognizing?'录音中…请用英语回答，结束点「停止并回放」（识别同步转写）。'
+      :'录音中…请用英语回答，结束点「停止并回放」。此浏览器不支持语音识别，可回放自听或粘贴转写。');
+  }
+  function stopSpeechPractice(){
+    if(activeRecognition){try{activeRecognition.stop()}catch(_){} activeRecognition=null;}
+    if(mediaRecorder&&mediaRecorder.state!=='inactive'){
+      setSpeechUI(true,'正在整理录音…');
+      try{mediaRecorder.stop();}catch(_){cleanupSpeech();setSpeechUI(false,'录音已停止。');}
+      return;
+    }
+    cleanupSpeech();
+    setSpeechUI(false,'练习已结束。复核转写后可编辑文本，再查看反馈。');
+    const field=$('#speech-transcript');
+    if(field){const r=analyseSpeaking(field.value);const fb=$('#speech-feedback');if(fb)fb.innerHTML=r.html;}
+  }
   function saveSession(){
     const timing=finishPracticeTiming();
     const autoMinutes=Math.max(1,Math.ceil(timing.durationSec/60));

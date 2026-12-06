@@ -23,7 +23,7 @@ async function run() {
   page.on('console',message=>{if(message.type()==='error'&&!message.text().includes('ERR_CERT_AUTHORITY_INVALID'))pageErrors.push(message.text())});
   await page.goto(baseURL,{waitUntil:'domcontentloaded'});
   check(await page.locator('#page-home').isVisible(),'首页首次加载且无空白页面');
-  check((await text(page.locator('.sidebar-foot'))).includes('v0.1.1')&&!(await text(page.locator('.sidebar-foot'))).includes('正在打开本地数据库'),'侧栏显示 v0.1.1 且数据库状态不卡住');
+  check((await text(page.locator('.sidebar-foot'))).includes('v0.1.2')&&!(await text(page.locator('.sidebar-foot'))).includes('正在打开本地数据库'),'侧栏显示 v0.1.2 且数据库状态不卡住');
   check(await page.locator('#home-due-wrong').isVisible(),'首页突出到期错题数');
   check(await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
   check(await page.locator('#band-score-result').innerText().then(t=>t.includes('Overall 7.5')),'显示默认 Overall 分数演算');
@@ -79,7 +79,7 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
-  check(backup.version==='0.1.1'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.1 完整备份含版本/作者/校验和/答题尝试');
+  check(backup.version==='0.1.2'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.2 完整备份含版本/作者/校验和/答题尝试');
   check((await text(page.locator('#page-progress [data-storage-status]'))).includes('IndexedDB'),'页面显示 IndexedDB 落库状态与最后保存时间');
   check(await page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
   check((await text(page.locator('#analytics'))).includes('总览统计')&&(await text(page.locator('#analytics'))).includes('练习热力图')&&(await text(page.locator('#analytics'))).includes('成就与目标'),'学习记录页含总览统计/热力图/成就目标');
@@ -95,7 +95,10 @@ async function run() {
 
   await page.getByRole('button',{name:/练习中心/}).click();
   await page.getByRole('button',{name:/听力 Listening/}).click();
-  check(await page.locator('#audio-tools').innerText().then(t=>t.includes('播放示例朗读')),'听力快速练习入口包含播放器');
+  check(await page.locator('#audio-tools').innerText().then(t=>t.includes('播放示例朗读')),'听力入口包含播放器');
+  check(await page.locator('#test-audio').count()===1&&await page.locator('#stop-audio').count()===1&&await page.locator('#tts-rate').count()===1,'听力含测试声音/停止/语速控件');
+  await page.locator('#test-audio').click();await page.waitForTimeout(300);
+  check(/朗读|测试声音|失败|脚本|静音/.test(await text(page.locator('#tts-status'))),'测试声音点击后显示播放状态或兜底提示');
   await page.locator('#listen-mode-select').selectOption('types');
   check(await page.locator('#listen-type-select option').count()===3,'结构化听力首批包含选择、匹配、笔记填空三类原创题');
   await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').click();check((await text(page.locator('#listen-type-feedback'))).includes('答对了'),'结构化听力选择题可以核对并显示解释');
@@ -150,7 +153,8 @@ async function run() {
   await page.locator('#speech-transcript').fill('I am agree with this idea. People is happy because cities are safer.');
   check((await text(page.locator('#speech-feedback'))).includes('I agree'),'口语文本反馈呈现语法提示');
   await page.locator('#speech-start').click();
-  check((await text(page.locator('#speech-status'))).includes('识别')||(await text(page.locator('#speech-status'))).includes('聆听'),'语音识别按钮启动浏览器流程或提供手动粘贴提示');
+  check(await page.locator('#speech-playback').count()===1,'口语含录音回放播放器');
+  check(/录音|权限|不支持|识别|粘贴|麦克风/.test(await text(page.locator('#speech-status'))),'录音按钮启动权限流程或优雅降级提示');
   await page.reload();await page.getByRole('button',{name:/练习中心/}).click();await page.getByRole('button',{name:/阅读 Reading/}).click();
   await page.locator('#session-minutes').fill('25');await page.locator('#session-note').fill('E2E记录备注');await page.locator('#save-session').click();
   check((await text(page.locator('#toast'))).includes('练习已记录'),'学习记录保存成功提示');
