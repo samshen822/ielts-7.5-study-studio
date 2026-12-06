@@ -354,7 +354,7 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function selectPlanMonth(month){state.selectedMonth=Math.max(1,Math.min(12,month));state.doneDays=[];state.plan=monthWeekPlan(state.selectedMonth);save();renderPlan()}
   function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
-  /* v0.1.2 audio: reliable TTS unlock + recording-first speaking (@Sam) */
+  /* v0.1.3 audio: reliable TTS unlock + recording-first speaking (@Sam) */
   let ttsRate=Number(localStorage.getItem('ielts-tts-rate-v1'))||0.9;
   if(![0.75,0.9,1,1.1].includes(ttsRate))ttsRate=0.9;
   let ttsToken=0,ttsPlaying=false;
