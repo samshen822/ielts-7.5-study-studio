@@ -36,6 +36,10 @@ assert(get('page-title').textContent==='学习总览','页面初始化并显示�
 assert(get('week-minutes').innerHTML.startsWith('0'),'空记录时本周练习统计为零');
 assert(get('question-title').textContent.includes('城市绿地'),'默认展示阅读题');
 get('check-answer').click();assert(get('toast').textContent==='先选择一个答案','空答案给出校验提示');
+get('free-response').value='FALSE';get('check-answer').click();
+assert(get('feedback').innerHTML.includes('答对了')&&get('feedback').innerHTML.includes('解题思路')&&get('feedback').innerHTML.includes('正确答案'),'答后给出判断、正确答案与解题思路');
+assert(get('next-question').textContent.includes('下一道'),'答后下一道按钮出现');
+get('next-question').click();assert(get('question-title').textContent.includes('远程办公'),'点下一道进入下一题并重置');
 skills.find(x=>x.dataset.skill==='writing').click();
 assert(get('writing-tools').innerHTML.includes('Task 1')&&get('writing-tools').innerHTML.includes('60 分钟'),'写作练习展示 Task 1/Task 2 及完整限时模式');
 
@@ -89,9 +93,17 @@ assert(wrongs.length===40&&wrongs.every(w=>w.correctAnswer==='A')&&wrongs[0].cor
 skills.find(x=>x.dataset.skill==='speaking').click();
 assert(!get('speaking-tools').hidden&&get('speech-start')&&get('speaking-tools').innerHTML.includes('speech-playback')&&get('speaking-tools').innerHTML.includes('开始录音'),'口语录音+回放界面可初始化');
 get('speech-start').click();assert(get('speech-status').textContent.includes('不支持')||get('speech-status').textContent.includes('粘贴'),'无录音/识别环境优雅降级提示');
-const sample='I am agree with this idea. People is happy because cities are safer. Yesterday I go to a shop. I enjoy this very much.';
+const sample='I am agree with this idea. People is happy because cities are safer. Yesterday I go to a shop and buy many informations. He go to school in Monday. I have went there because it is more better.';
 get('speech-transcript').value=sample;get('speech-transcript').listeners.input();
-assert(get('speech-feedback').innerHTML.includes('回答偏短')||get('speech-feedback').innerHTML.includes('重复词')||get('speech-feedback').innerHTML.includes('完整')||get('speech-feedback').innerHTML.includes('基于转写'),'口语文本实时显示建议');
-assert(get('speech-feedback').innerHTML.includes('单词'),'口语分析提供可核对的文本统计');
-assert(get('speech-feedback').innerHTML.includes('I agree')&&get('speech-feedback').innerHTML.includes('people are'),'口语反馈提供常见语法修正示例');
+assert(get('speech-feedback').innerHTML.includes('语法评价'),'口语文本实时显示建议');
+assert(get('speech-feedback').innerHTML.includes('词 /'),'口语分析提供可核对的文本统计');
+assert(get('speech-feedback').innerHTML.includes('I agree')&&get('speech-feedback').innerHTML.includes('People are'),'口语反馈提供常见语法修正示例');
 
+
+assert(get('speech-feedback').innerHTML.includes('语法分')&&get('speech-feedback').innerHTML.includes('Band 参考'),'口语评价给出语法分与Band参考区间');
+assert(get('speech-feedback').innerHTML.includes('逐句纠错')&&get('speech-feedback').innerHTML.includes('主谓一致')&&get('speech-feedback').innerHTML.includes('时态'),'口语评价逐句纠错并标注错误类别');
+assert(get('speech-feedback').innerHTML.includes('词汇多样性')&&get('speech-feedback').innerHTML.includes('连接词'),'口语评价含词汇多样性与连接词指标');
+assert(get('speaking-tools').innerHTML.includes('speech-transcribe')&&get('speaking-tools').innerHTML.includes('本地 AI 转写'),'口语含本地AI转写按钮');
+get('speech-transcribe').click();
+assert(get('speech-transcribe-status').textContent.includes('还没有录音'),'无录音点本地转写降级提示且不加载模型');
+assert(get('speech-feedback').innerHTML.includes('speech-save-review'),'口语评价可保存到错题复盘');

@@ -1,8 +1,8 @@
 {
   "name": "ielts-7-5-study-studio",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
-  "description": "IELTS 7.5 Study Studio v0.1.6 by @Sam — local-first practice app with IndexedDB persistence",
+  "description": "IELTS 7.5 Study Studio v0.1.7 by @Sam — local-first practice app with IndexedDB persistence",
   "scripts": {
     "test": "node scripts/run-tests.js",
     "start": "python3 -m http.server 8080",

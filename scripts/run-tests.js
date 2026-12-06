@@ -1,5 +1,5 @@
 'use strict';
-/* v0.1.6 test runner (@Sam): run each test step sequentially with live output.
+/* v0.1.7 test runner (@Sam): run each test step sequentially with live output.
    On failure, emit ONE GitHub Actions ::error:: annotation (multi-line via
    %0A) with the step name, FAIL/Error lines and the last 15 output lines,
    so the failure tail is visible on the run page without opening

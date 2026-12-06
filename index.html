@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="雅思 7.5">
   <meta name="description" content="一款本地运行、无需账号和付费 API 的雅思 7.5 备考训练工具。">
   <meta name="author" content="@Sam">
-  <meta name="version" content="0.1.6">
+  <meta name="version" content="0.1.7">
   <title>向 7.5 进发 · IELTS Prep</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
@@ -27,7 +27,7 @@
         <button class="nav-item" data-page="progress"><span>↗</span> 学习记录</button>
       </nav>
       <div class="sidebar-note"><div class="note-icon">✦</div><strong>稳扎稳打，持续进步</strong><p>每天一点有效练习，让目标分数更近一步。</p></div>
-      <div class="sidebar-foot">v0.1.6 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
+      <div class="sidebar-foot">v0.1.7 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
     </aside>
 
     <main class="main">
@@ -63,7 +63,7 @@
       <section class="page" id="page-practice">
         <div class="intro-row"><div><span class="eyebrow">PRACTICE ROOM</span><h2>练习中心</h2><p>选择能力练习；听力可使用自有 Cambridge IELTS 音频配套答题，写作支持计时、字数统计与草稿保存。</p></div><span class="practice-tag">不计时也可以，先开始就很好</span></div>
         <div class="skill-tabs" role="tablist" aria-label="练习能力"><button class="skill-tab selected" data-skill="reading">阅读 Reading</button><button class="skill-tab" data-skill="listening">听力 Listening</button><button class="skill-tab" data-skill="writing">写作 Writing</button><button class="skill-tab" data-skill="speaking">口语 Speaking</button></div>
-        <div class="practice-layout"><article class="panel practice-card"><div class="practice-card-head"><span class="eyebrow" id="practice-kicker">READING · QUICK DRILL</span><span class="question-count" id="question-count">练习 1 / 3</span></div><h3 id="question-title"></h3><div class="audio-tools" id="audio-tools"></div><section id="writing-tools" class="writing-tools" hidden aria-label="写作任务练习"></section><section id="speaking-tools" class="speaking-tools" hidden aria-label="口语录音及改进建议"></section><div class="passage" id="question-content"></div><div class="answer-area" id="answer-area"></div><div class="feedback" id="feedback" role="status" aria-live="polite"></div><div class="practice-controls"><button class="button button-outline" id="next-question">换一道题 ↻</button><button class="button button-dark" id="check-answer">检查答案 <span>→</span></button></div></article>
+        <div class="practice-layout"><article class="panel practice-card"><div class="practice-card-head"><span class="eyebrow" id="practice-kicker">READING · QUICK DRILL</span><span class="question-count" id="question-count">练习 1 / 3</span></div><h3 id="question-title"></h3><div class="audio-tools" id="audio-tools"></div><section id="writing-tools" class="writing-tools" hidden aria-label="写作任务练习"></section><section id="speaking-tools" class="speaking-tools" hidden aria-label="口语录音及改进建议"></section><div class="passage" id="question-content"></div><div class="answer-area" id="answer-area"></div><div class="feedback" id="feedback" role="status" aria-live="polite"></div><div class="practice-controls"><button class="button button-outline" id="next-question">下一道 →</button><button class="button button-dark" id="check-answer">检查答案 <span>→</span></button></div></article>
           <aside class="panel log-card"><span class="eyebrow">SESSION LOG</span><h3>记录本次练习</h3><p class="muted">每次练习自动计时；保存时自动带入开始/结束时间与实际用时。</p><p id="practice-elapsed" class="practice-elapsed" role="status">本次练习计时：尚未开始</p><label class="field-label" for="session-minutes">练习时长（分钟）</label><div class="input-with-unit"><input id="session-minutes" type="number" min="1" max="600" value="20"><span>分钟</span></div><label class="field-label" for="session-note">复盘笔记（选填）</label><textarea id="session-note" rows="4" placeholder="今天做得好的地方 / 下次要注意的…"></textarea><button class="button button-accent full-button" id="save-session">保存练习记录 <span>→</span></button><div class="privacy-hint">🔒 记录落库于本机 IndexedDB</div></aside>
         </div>
       </section>
@@ -83,7 +83,7 @@
         <section id="study-tools" class="study-tools-section" aria-label="本地错题复盘和词汇卡"></section>
         <p class="disclaimer">本工具用于自主备考与练习管理，不提供官方评分。自评与练习成绩不等于 IELTS 考试成绩。</p>
       </section>
-      <footer class="footer">IELTS 7.5 Study Studio v0.1.6 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
+      <footer class="footer">IELTS 7.5 Study Studio v0.1.7 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

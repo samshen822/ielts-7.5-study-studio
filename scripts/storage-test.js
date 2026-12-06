@@ -1,5 +1,5 @@
 'use strict';
-/* v0.1.6 storage tests (@Sam): IndexedDB primary store, localStorage cache /
+/* v0.1.7 storage tests (@Sam): IndexedDB primary store, localStorage cache /
  * fallback, legacy migration, backup integrity, stats and filters. */
 const assert = require('node:assert');
 const S = require('../storage.js');
@@ -67,7 +67,7 @@ async function main() {
     position: { skill: 'listening', indexes: { listening: 2 }, listenView: 'cambridge', listenType: 'notes' }
   });
   const backup = S.makeBackup(state, '2026-12-06T12:00:00.000Z');
-  assert.strictEqual(backup.version, '0.1.6');
+  assert.strictEqual(backup.version, '0.1.7');
   assert.strictEqual(backup.author, '@Sam');
   assert.strictEqual(backup.selectedMonth, 12); // legacy mirror readable by old tooling
   const restored = S.parseBackup(JSON.stringify(backup));
@@ -154,7 +154,7 @@ async function main() {
   console.log('PASS IndexedDB 不可用时降级 localStorage');
 
 
-  // v0.1.6: timing fields, wrong-answer intervals, reminders, IDB timeout
+  // v0.1.7: timing fields, wrong-answer intervals, reminders, IDB timeout
   const timed = S.normalizeState({ sessions: [{ skill: 'reading', minutes: 2, startedAt: '2026-12-06T10:00:00.000Z', endedAt: '2026-12-06T10:01:30.000Z' }],
     attempts: [{ skill: 'reading', correct: 0, total: 1, startedAt: '2026-12-06T10:00:00.000Z', endedAt: '2026-12-06T10:00:45.000Z', durationSec: 45 }] });
   assert.strictEqual(timed.sessions[0].durationSec, 90);
@@ -187,7 +187,7 @@ async function main() {
   const hung = await hanging.load();
   assert.strictEqual(hung.source, 'localstorage-fallback');
   assert.strictEqual(hanging.mode, 'localstorage');
-  console.log('PASS v0.1.6 计时字段/错题间隔复习/提醒规则/IndexedDB 超时降级');
+  console.log('PASS v0.1.7 计时字段/错题间隔复习/提醒规则/IndexedDB 超时降级');
 
   console.log('\nSTORAGE PASS');
 }

@@ -52,7 +52,7 @@ async function run() {
   await page.goto(baseURL,{waitUntil:'domcontentloaded'});
   await waitStorageReady(page);
   await waitVisible(page,'#page-home','首页首次加载且无空白页面');
-  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.1.6')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.1.6 且数据库状态不卡住');
+  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.1.7')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.1.7 且数据库状态不卡住');
   await waitVisible(page,'#home-due-wrong','首页突出到期错题数');
   await waitUntil(page,async()=>await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
   await waitText(page,'#band-score-result','Overall 7.5','显示默认 Overall 分数演算');
@@ -65,7 +65,9 @@ async function run() {
   await page.locator('input[name="answer"][value="FALSE"]').first().check();
   await page.locator("#check-answer").click();
   await waitText(page,'#feedback','答对了','阅读选择题选项可判对并显示解释');
-  await page.getByRole('button',{name:/换一道题/}).first().click();
+  await waitText(page,'#feedback','解题思路','答后显示判断与解题思路');
+  await waitUntil(page,async()=>await page.locator('#next-question.next-ready').count()===1,'答后下一道按钮醒目出现');
+  await page.getByRole('button',{name:/下一道/}).first().click();
   await waitText(page,'#question-title','远程办公','阅读题切换进入下一题');
   await waitText(page,'#practice-elapsed','本次练习计时','练习自动计时显示');
   await page.locator('input[name="answer"][value="TRUE"]').first().check();await page.locator('#check-answer').click();
@@ -108,7 +110,7 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
-  check(backup.version==='0.1.6'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.6 完整备份含版本/作者/校验和/答题尝试');
+  check(backup.version==='0.1.7'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.7 完整备份含版本/作者/校验和/答题尝试');
   await waitText(page,'#page-progress [data-storage-status]','IndexedDB','页面显示 IndexedDB 落库状态与最后保存时间');
   await waitUntil(page,()=>page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
   await waitUntil(page,async()=>{const t=await text(page.locator('#analytics').first());return t.includes('总览统计')&&t.includes('练习热力图')&&t.includes('成就与目标')},'学习记录页含总览统计/热力图/成就目标');
@@ -130,7 +132,7 @@ async function run() {
   await waitUntil(page,async()=>{const t=await text(page.locator('#tts-status').first());return t!==ttsBefore&&/朗读|测试声音|失败|脚本|静音|加载语音/.test(t)},'测试声音点击后显示播放状态或兜底提示',5000);
   await page.locator('#listen-mode-select').selectOption('types');
   await waitUntil(page,async()=>await page.locator('#listen-type-select option').count()===3,'结构化听力首批包含选择、匹配、笔记填空三类原创题');
-  await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').first().click();await waitText(page,'#listen-type-feedback','答对了','结构化听力选择题可以核对并显示解释');
+  await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').first().click();await waitText(page,'#listen-type-feedback','答对了','结构化听力选择题可以核对并显示解释');await waitText(page,'#listen-type-feedback','解题思路','结构化听力答后显示解题思路');
   await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').first().click();
   await page.locator('#listen-type-select').selectOption('notes');await page.locator('#listen-type-free').first().fill('gloves');await page.locator('#listen-type-check').first().click();
   await waitText(page,'#listen-type-feedback','答对了','结构化听力笔记填空可即时核对');
@@ -179,8 +181,13 @@ async function run() {
   await page.locator('[data-writing-task="general1"]').first().click();await waitUntil(page,async()=>await page.locator('#essay-general1').first().inputValue()==='','GT Task1 有独立草稿区域');
 
   await page.getByRole('button',{name:/口语 Speaking/}).first().click();
-  await page.locator('#speech-transcript').fill('I am agree with this idea. People is happy because cities are safer.');
+  await page.locator('#speech-transcript').fill('I am agree with this idea. People is happy because cities are safer. Yesterday I go to a shop and buy many informations. He go to school in Monday.');
   await waitText(page,'#speech-feedback','I agree','口语文本反馈呈现语法提示');
+  await waitText(page,'#speech-feedback','语法分','口语评价给出语法分与Band参考');
+  await waitText(page,'#speech-feedback','逐句纠错','口语评价逐句纠错');
+  await waitUntil(page,async()=>await page.locator('#speech-transcribe').count()===1&&await page.locator('#speech-save-review').count()===1,'口语含本地AI转写与保存评价入口');
+  await page.locator('#speech-transcribe').first().click();
+  await waitText(page,'#speech-transcribe-status','还没有录音','无录音点本地转写给出降级提示且不下载模型');
   const speechBefore=await text(page.locator('#speech-status').first());
   await page.locator('#speech-start').first().click({timeout:5000});
   await waitUntil(page,async()=>await page.locator('#speech-playback').count()===1,'口语含录音回放播放器',5000);
