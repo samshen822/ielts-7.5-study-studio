@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs');
 const vm=require('node:vm');
-const app=fs.readFileSync('app.js','utf8');
+const app=fs.readFileSync('storage.js','utf8')+'\n'+fs.readFileSync('app.js','utf8');
 const elements=new Map();
 class El {
   constructor(id=''){this.id=id;this.dataset={};this.value=id==='session-minutes'?'20':'';this.textContent='';this._html='';this.className='';this.hidden=false;this.listeners={};this.children=[];this.checked=false;this.classList={add(){},remove(){},toggle(){}};}

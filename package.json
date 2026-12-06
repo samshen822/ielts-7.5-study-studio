@@ -1,14 +1,15 @@
 {
   "name": "ielts-7-5-study-studio",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "IELTS 7.5 preparation dashboard and practice app with browser E2E tests",
+  "description": "IELTS 7.5 Study Studio v0.1 by @Sam — local-first practice app with IndexedDB persistence",
   "scripts": {
-    "test": "node --check app.js && node scripts/smoke-test.js && node scripts/browser-test.js && node scripts/pwa-test.js && node scripts/e2e-test.js",
+    "test": "node --check storage.js && node --check app.js && node scripts/storage-test.js && node scripts/smoke-test.js && node scripts/browser-test.js && node scripts/pwa-test.js && node scripts/e2e-test.js",
     "start": "python3 -m http.server 8080",
     "e2e": "node scripts/e2e-test.js"
   },
   "devDependencies": {
     "playwright": "^1.65.2"
-  }
+  },
+  "author": "@Sam"
 }

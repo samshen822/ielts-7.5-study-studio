@@ -72,6 +72,19 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
+  check(backup.version==='0.1.0'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1 完整备份含版本/作者/校验和/答题尝试');
+  check((await text(page.locator('#page-progress [data-storage-status]'))).includes('IndexedDB'),'页面显示 IndexedDB 落库状态与最后保存时间');
+  check(await page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
+  check((await text(page.locator('#analytics'))).includes('总览统计')&&(await text(page.locator('#analytics'))).includes('练习热力图')&&(await text(page.locator('#analytics'))).includes('成就与目标'),'学习记录页含总览统计/热力图/成就目标');
+  await page.locator('#filter-skill').selectOption('writing');
+  check((await text(page.locator('#history-list'))).includes('没有符合筛选条件'),'练习记录可按能力筛选');
+  await page.locator('#filter-skill').selectOption('all');
+  const importPath=path.join('/tmp',`ielts-e2e-import-${process.pid}.json`);fs.writeFileSync(importPath,JSON.stringify(backup));
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#import-data-file').setInputFiles(importPath);
+  await page.waitForTimeout(300);
+  check((await text(page.locator('#toast'))).includes('备份已恢复'),'导入备份经完整性校验后恢复');
+  fs.unlinkSync(importPath);
 
   await page.getByRole('button',{name:/练习中心/}).click();
   await page.getByRole('button',{name:/听力 Listening/}).click();

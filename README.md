@@ -1,20 +1,43 @@
-# 向 7.5 进发 · IELTS Study Studio
+# 向 7.5 进发 · IELTS 7.5 Study Studio
 
-一款中文、响应式、无需账号或付费 API 的雅思备考 Web 应用。包含学习总览、每周计划、阅读/听力/写作/口语练习、练习记录与 JSON 备份导出。练习数据只保存在当前浏览器的 `localStorage`。
+**版本 v0.1（package 0.1.0） · 作者 @Sam**
+
+一款中文、响应式、无需账号或付费 API 的雅思备考 Web 应用（PWA）。包含学习总览、12 个月计划与打卡、阅读/听力/写作/口语练习、练习记录统计分析、错题复盘、个人词卡，以及完整 JSON 备份导出/导入恢复。全部状态落库于本机浏览器，不上传服务器。
 
 > 这是一款备考辅助工具，不是官方 IELTS 材料或评分系统。内置练习为简短的自编示例，写作和口语不会自动评分；请结合官方题目、完整模考与可靠反馈准备目标分数。
 
+## 功能产品列表
+
+| 模块 | 功能 |
+| --- | --- |
+| 学习总览 | 本周练习分钟/次数、连续学习天数、目标分数演算 |
+| 学习计划 | 12 个月四阶段路线图、逐月目标与过关自查、阶段周模板、逐日打卡 |
+| 练习中心 | 阅读判断题、听力快速/结构化题型（多选/匹配/笔记填空）、自有 Cambridge IELTS 音频伴练 40 题答题卡与答案核对、写作 Task 1/Task 2 计时工作台、口语转写与启发式反馈 |
+| 学习记录 | 总览统计（累计分钟/次数/活跃天/作答正确率）、按能力/关键词/日期筛选记录、近 84 天练习热力图、近 14 天趋势、错题与正确率分析、成就与本周分钟目标 |
+| 错题与词卡 | 错题复盘队列（答错自动建议加入）、个人词汇卡与简易间隔复习 |
+| 数据备份 | 完整 JSON 导出（含版本、作者、数量清单与完整性校验和）；导入恢复前校验，损坏/篡改/不兼容文件拒绝导入 |
+| PWA | manifest、图标、Service Worker 离线缓存、安装入口；桌面侧栏与手机底部导航 |
+
+## 数据落库说明（v0.1）
+
+- **主存储 IndexedDB**：数据库 `ielts-7.5-study-studio`，统一保存学习计划与打卡、练习记录、答题尝试与正确率、错题、词卡、Cambridge 答题卡、写作草稿与考试类型、当前练习位置（能力/题号/听力模式/写作任务）、本周目标等全部状态。
+- **localStorage 同步缓存/降级**：每次保存同步写入统一缓存与旧版键镜像；IndexedDB 不可用或写入失败时自动降级为 localStorage 保存，页面侧栏与学习记录页显示落库状态与最后保存时间。
+- **旧数据迁移**：首次打开 v0.1 时，旧版 localStorage 数据（计划、记录、错题、词卡、答题卡、草稿）自动迁移进 IndexedDB，不丢失。
+- **备份与恢复**：导出文件包含 `version`、`author: @Sam`、schema 版本、各数据数量与 FNV-1a 完整性校验和，并保留旧版顶层字段兼容旧工具；导入时校验应用标识、schema 版本、校验和与数量，全部通过才覆盖恢复。
+- 数据只在本机浏览器；清除站点数据会删除本地记录，迁移设备前请先导出备份。无账号、无云同步。
+
 ## 本地运行
 
-运行应用需要 Python 3。运行完整测试还需 Node.js 24 和 Playwright Chromium：
+运行应用需要 Python 3（或任意静态文件服务器）：
 
 ```bash
 python3 -m http.server 8080
+# 打开 http://localhost:8080
 ```
 
-然后打开 <http://localhost:8080>。也可以用任何静态文件服务器直接提供项目目录。`npm start` 是同一命令的快捷方式（要求 Node.js 与 Python 3）。
+`npm start` 是同一命令的快捷方式（要求 Node.js 与 Python 3）。
 
-## 验证
+## 测试
 
 需要 Node.js 20 或更高版本：
 
@@ -22,48 +45,37 @@ python3 -m http.server 8080
 npm test
 ```
 
-完整测试会运行语法检查、静态/逻辑检查、Service Worker 单元测试和 Chromium 浏览器 E2E（导航、学习计划、四科练习、本地保存、导出、计时、PWA 和窄屏布局）。`npm ci && npx playwright install chromium && npm test` 可在本地重现；GitHub Actions 会安装 Chromium 并执行同一测试套件。浏览器 E2E 会启动本机静态服务器，不会触碰用户浏览器、GitHub 账号或外部存储。
+依次运行：`storage.js`/`app.js` 语法检查、存储层单元测试（IndexedDB 主存储、localStorage 缓存/降级、旧数据迁移、备份完整性校验、统计/筛选/成就）、静态冒烟检查、交互与本地保存回归、PWA Service Worker 测试，以及 Playwright Chromium E2E（导航、四科练习、落库状态、统计面板、筛选、导入恢复、离线与窄屏布局）。E2E 需要先 `npm ci && npx playwright install chromium`；未安装 Playwright 时其余测试仍可单独运行，例如 `node scripts/storage-test.js`。
 
-## 功能
+## 借鉴与边界
 
-- 学习总览：本周练习分钟、练习次数和连续学习天数。
-- 学习计划：从诊断到目标的 12 个月路线图；逐月查看阶段目标、训练重点和过关自查，阶段切换时自动更新周训练模板，并可逐日打卡。
-- 练习中心：四项能力各 3 道简短题目/提示，支持答案解析或自我复盘。
-- 学习记录：按能力汇总练习时长、查看近期记录、导出 JSON 备份。
-- 响应式界面：桌面侧栏和手机底部导航。
-
-## 数据与边界
-
-- 不连接服务器，不发送练习内容；删除浏览器站点数据会清除本地记录。需要迁移时请先导出 JSON 备份。
-- 练习时长和连续天数用于自我追踪，不代表英语水平或考试成绩。
-- 听力用浏览器英语语音合成；口语可尝试平台语音识别，也可粘贴转写获取有限的文本练习建议。无专业发音判分、教师级纠错、官方真题或帐号云同步。
+- 产品思路借鉴自 [gtiipoi/ielts-practice](https://github.com/gtiipoi/ielts-practice)（IELTS Atlas）：总览统计、练习记录筛选、热力图/趋势、错题分析、数据备份恢复、成就/目标。**仅借鉴产品思路，未复制其 GPL 代码、题源、词表或素材**；本项目代码与内置练习均为原创实现。
+- Cambridge 伴练只提供答题卡、计时与答案字符串核对，不提供、不上传真题/音频/答案；请使用本人合法取得的材料。
+- 练习时长、正确率与成就用于自我追踪，不代表英语水平或考试成绩；听力朗读与口语识别依赖浏览器能力，无专业发音判分与教师级纠错。
 
 ## 项目结构
 
 ```text
-index.html                 应用页面
+index.html                 应用页面（v0.1 · 作者 @Sam）
 styles.css                 响应式样式
-app.js                     页面交互、练习示例和本地存储
+storage.js                 IndexedDB 落库、迁移、备份校验与统计逻辑
+app.js                     页面交互与原创练习
+manifest.webmanifest       PWA 元数据（version 0.1.0 / author @Sam）
+service-worker.js          离线缓存
+scripts/storage-test.js    存储层单元测试
 scripts/smoke-test.js      项目结构与安全边界检查
 scripts/browser-test.js    交互、本地存储与注入防护测试
+scripts/pwa-test.js        Service Worker 测试
 scripts/e2e-test.js        Playwright Chromium 全局浏览器 E2E
-.github/workflows/ci.yml   GitHub Actions 验证工作流
 ```
 
 ## GitHub Pages（可选）
 
-这是纯静态站点。推送到 `main` 后，`.github/workflows/deploy.yml` 会先运行测试，然后自动发布到 GitHub Pages；也可以在 Actions 标签手动触发。首次发布前，仓库 Pages 设置可能需要选择 GitHub Actions 作为部署来源。发布状态与站点地址可在 Actions 的 `Deploy IELTS Prep to GitHub Pages` 运行详情及仓库 Settings → Pages 查看。请注意：启用 Pages 会公开站点，按需遵循仓库可见性与组织政策。
-
-## 最新迭代
-
-- 听力练习增加英语朗读按钮（使用浏览器原生 Speech Synthesis）以及可按需展开的听力脚本；脚本默认折叠，练习时可先盲听。具体可用语音取决于设备与浏览器。
-- 增加本地交互回归测试：验证页面启动、答案提示、写作复盘、本地存储、统计汇总、笔记转义，以及听力朗读与脚本展开。
-- 新增 GitHub Pages 自动发布 workflow：推送 `main` 时先运行测试，再发布静态站点。
-
+这是纯静态站点。推送到 `main` 后，`.github/workflows/deploy.yml` 会先运行测试，然后自动发布到 GitHub Pages；也可以在 Actions 标签手动触发。首次发布前，仓库 Pages 设置可能需要选择 GitHub Actions 作为部署来源。请注意：启用 Pages 会公开站点，按需遵循仓库可见性与组织政策。
 
 ## 跨平台使用、安装与口语反馈
 
-这是响应式静态 Web/PWA，可在常见桌面、平板与手机浏览器访问，无需原生客户端。HTTPS 首次在线访问后，支持 Service Worker 的浏览器会缓存应用外壳；安装入口由各浏览器菜单决定，不保证所有系统提供相同的安装或离线体验。练习记录存于当前浏览器 localStorage，不会跨设备自动同步。
+这是响应式静态 Web/PWA，可在常见桌面、平板与手机浏览器访问，无需原生客户端。HTTPS 首次在线访问后，支持 Service Worker 的浏览器会缓存应用外壳；安装入口由各浏览器菜单决定，不保证所有系统提供相同的安装或离线体验。练习记录落库于当前浏览器 IndexedDB（localStorage 同步缓存/降级），不会跨设备自动同步。
 
 口语 Part 2 可在浏览器支持 Web Speech Recognition 时尝试麦克风转写；可编辑转写或粘贴回答，获取长度、结构、重复词、连接表达和常见短语形式的启发式提示与示例改写。语音识别兼容性、权限及是否联网/离线依平台而异，不能保证每个平台都具备。应用不上传或保存音频。反馈不能可靠评定发音、语调或真实语法，不是 IELTS 官方分数或教师评阅；不支持语音识别时仍可粘贴文字练习。
 
@@ -80,7 +92,7 @@ scripts/e2e-test.js        Playwright Chromium 全局浏览器 E2E
 
 ## 本地错题复盘、词汇卡与结构化听力
 
-练习记录页新增错题复盘队列和个人词汇卡：可手动记下题目/知识点、错因、英文词与自己的释义/例句，按复习状态管理错题，使用简易间隔复习安排词卡，并导出个人复习数据。四选项等客观题作答错误时会建议加入复盘队列。数据保存在浏览器本地，可随完整 JSON 备份导出；清除浏览器站点数据会删除本地内容，因此请自行备份。应用没有接入外部词典、自动评分服务或任何付费 API。
+练习记录页新增错题复盘队列和个人词汇卡：可手动记下题目/知识点、错因、英文词与自己的释义/例句，按复习状态管理错题，使用简易间隔复习安排词卡，并导出个人复习数据。四选项等客观题作答错误时会建议加入复盘队列。数据落库于本机 IndexedDB，可随完整 JSON 备份导出；清除浏览器站点数据会删除本地内容，因此请自行备份。应用没有接入外部词典、自动评分服务或任何付费 API。
 
 听力新增三种短小原创练习：多项选择、信息匹配、笔记填空，提供答案解释及错题复盘入口。这些是对一般题型练习流程的借鉴，不是 IELTS 官方题目、答案或音频。
 
@@ -90,6 +102,6 @@ scripts/e2e-test.js        Playwright Chromium 全局浏览器 E2E
 
 ## 写作：Task 1/Task 2 计时工作台
 
-练习中心 → 写作可切换 Academic 或 General Training；Academic 提供图表、地图/流程类原创 Task 1，以及 Task 2；General Training 提供原创书信 Task 1 及 Task 2。单任务建议时长分别为 20/40 分钟，也可选完整 60 分钟模拟；最低字数提示分别为 150/250 词。草稿按任务自动保存在当前浏览器，可自检、暂停/重置计时及导出 `.txt`；应用不自动评分/批改，字数提示不保证分数。官方说明 Writing 两个任务都必须完成、Task 2 权重为 Task 1 两倍，Task 1 大约 20 分钟且至少 150 词、Task 2 大约 40 分钟且至少 250 词。不同 Task 1 和不同考试类型要求不一样，请以题目为准。
+练习中心 → 写作可切换 Academic 或 General Training；Academic 提供图表、地图/流程类原创 Task 1，以及 Task 2；General Training 提供原创书信 Task 1 及 Task 2。单任务建议时长分别为 20/40 分钟，也可选完整 60 分钟模拟；最低字数提示分别为 150/250 词。草稿按任务自动落库于本机 IndexedDB，可自检、暂停/重置计时及导出 `.txt`；应用不自动评分/批改，字数提示不保证分数。官方说明 Writing 两个任务都必须完成、Task 2 权重为 Task 1 两倍，Task 1 大约 20 分钟且至少 150 词、Task 2 大约 40 分钟且至少 250 词。不同 Task 1 和不同考试类型要求不一样，请以题目为准。
 
 以上新增题目均为原创模拟，不是 Cambridge/IELTS 真题；官方格式参考：[IELTS Listening](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-listening)、[IELTS Academic Writing](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-writing)。

@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="雅思 7.5">
   <meta name="description" content="一款本地运行、无需账号和付费 API 的雅思 7.5 备考训练工具。">
+  <meta name="author" content="@Sam">
+  <meta name="version" content="0.1.0">
   <title>向 7.5 进发 · IELTS Prep</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
@@ -25,7 +27,7 @@
         <button class="nav-item" data-page="progress"><span>↗</span> 学习记录</button>
       </nav>
       <div class="sidebar-note"><div class="note-icon">✦</div><strong>稳扎稳打，持续进步</strong><p>每天一点有效练习，让目标分数更近一步。</p></div>
-      <div class="sidebar-foot">你的练习保存在此浏览器中<br>无需账号，也不会上传数据。</div>
+      <div class="sidebar-foot">v0.1 · 作者 @Sam<br><span data-storage-status>正在打开本地数据库…</span><br>无需账号，也不会上传数据。</div>
     </aside>
 
     <main class="main">
@@ -60,22 +62,30 @@
         <div class="intro-row"><div><span class="eyebrow">PRACTICE ROOM</span><h2>练习中心</h2><p>选择能力练习；听力可使用自有 Cambridge IELTS 音频配套答题，写作支持计时、字数统计与草稿保存。</p></div><span class="practice-tag">不计时也可以，先开始就很好</span></div>
         <div class="skill-tabs" role="tablist" aria-label="练习能力"><button class="skill-tab selected" data-skill="reading">阅读 Reading</button><button class="skill-tab" data-skill="listening">听力 Listening</button><button class="skill-tab" data-skill="writing">写作 Writing</button><button class="skill-tab" data-skill="speaking">口语 Speaking</button></div>
         <div class="practice-layout"><article class="panel practice-card"><div class="practice-card-head"><span class="eyebrow" id="practice-kicker">READING · QUICK DRILL</span><span class="question-count" id="question-count">练习 1 / 3</span></div><h3 id="question-title"></h3><div class="audio-tools" id="audio-tools"></div><section id="writing-tools" class="writing-tools" hidden aria-label="写作任务练习"></section><section id="speaking-tools" class="speaking-tools" hidden aria-label="口语录音及改进建议"></section><div class="passage" id="question-content"></div><div class="answer-area" id="answer-area"></div><div class="feedback" id="feedback" role="status" aria-live="polite"></div><div class="practice-controls"><button class="button button-outline" id="next-question">换一道题 ↻</button><button class="button button-dark" id="check-answer">检查答案 <span>→</span></button></div></article>
-          <aside class="panel log-card"><span class="eyebrow">SESSION LOG</span><h3>记录本次练习</h3><p class="muted">完成一道练习后，记录投入时间。写作和口语可自评。</p><label class="field-label" for="session-minutes">练习时长（分钟）</label><div class="input-with-unit"><input id="session-minutes" type="number" min="1" max="600" value="20"><span>分钟</span></div><label class="field-label" for="session-note">复盘笔记（选填）</label><textarea id="session-note" rows="4" placeholder="今天做得好的地方 / 下次要注意的…"></textarea><button class="button button-accent full-button" id="save-session">保存练习记录 <span>→</span></button><div class="privacy-hint">🔒 记录只保存在当前浏览器</div></aside>
+          <aside class="panel log-card"><span class="eyebrow">SESSION LOG</span><h3>记录本次练习</h3><p class="muted">完成一道练习后，记录投入时间。写作和口语可自评。</p><label class="field-label" for="session-minutes">练习时长（分钟）</label><div class="input-with-unit"><input id="session-minutes" type="number" min="1" max="600" value="20"><span>分钟</span></div><label class="field-label" for="session-note">复盘笔记（选填）</label><textarea id="session-note" rows="4" placeholder="今天做得好的地方 / 下次要注意的…"></textarea><button class="button button-accent full-button" id="save-session">保存练习记录 <span>→</span></button><div class="privacy-hint">🔒 记录落库于本机 IndexedDB</div></aside>
         </div>
       </section>
 
       <section class="page" id="page-progress">
-        <div class="intro-row"><div><span class="eyebrow">YOUR CONSISTENCY</span><h2>练习记录</h2><p>关注投入与习惯，分数评估请以正式模考为准。</p></div><button class="button button-outline" id="export-data">导出备份</button></div>
+        <div class="intro-row"><div><span class="eyebrow">YOUR CONSISTENCY</span><h2>练习记录</h2><p>关注投入与习惯，分数评估请以正式模考为准。</p><p class="storage-status" data-storage-status>正在打开本地数据库…</p></div><div class="backup-actions"><button class="button button-outline" id="export-data">导出完整备份</button><label class="button button-outline import-label">导入恢复<input type="file" id="import-data-file" accept="application/json,.json" hidden></label></div></div>
+        <section id="analytics" class="analytics" aria-label="学习统计分析"></section>
+        <article class="panel history-filters"><span class="eyebrow">FILTER RECORDS</span><h3>筛选练习记录</h3><div class="filter-row">
+          <label>能力<select id="filter-skill"><option value="all">全部</option><option value="reading">阅读</option><option value="listening">听力</option><option value="writing">写作</option><option value="speaking">口语</option></select></label>
+          <label>关键词<input id="filter-query" type="search" placeholder="题目或复盘笔记"></label>
+          <label>从<input id="filter-from" type="date"></label>
+          <label>到<input id="filter-to" type="date"></label>
+        </div></article>
         <div class="progress-overview"><article class="panel progress-total"><span class="eyebrow">TOTAL PRACTICE TIME</span><strong id="total-hours">0<span> 小时</span></strong><p id="total-summary">从第一次记录开始，你的练习会显示在这里。</p></article><article class="panel progress-skills"><span class="eyebrow">PRACTICE BY SKILL</span><div id="skill-breakdown"></div></article></div>
         <article class="panel history-panel"><div class="panel-heading"><div><span class="eyebrow">RECENT SESSIONS</span><h3>最近的练习</h3></div><button class="text-button danger" id="clear-history">清空记录</button></div><div id="history-list" class="history-list"></div></article>
         <section id="study-tools" class="study-tools-section" aria-label="本地错题复盘和词汇卡"></section>
         <p class="disclaimer">本工具用于自主备考与练习管理，不提供官方评分。自评与练习成绩不等于 IELTS 考试成绩。</p>
       </section>
-      <footer class="footer">BUILT FOR STEADY PROGRESS <span>·</span> 数据保存在本地浏览器</footer>
+      <footer class="footer">IELTS 7.5 Study Studio v0.1 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <button class="button button-accent install-button" id="install-app" type="button" hidden>安装应用 ↓</button>
+  <script src="storage.js"></script>
   <script src="app.js"></script>
   <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('./service-worker.js').catch(() => {});</script>
 </body>
