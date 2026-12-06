@@ -11,7 +11,7 @@ vm.runInNewContext(source,{self:scope,caches,URL,Response:scope.Response,Promise
 function check(value,message){if(!value)throw Error(message);console.log(`PASS ${message}`)}
 let installPromise;listeners.install({waitUntil:p=>installPromise=p});
 installPromise.then(async()=>{
- check(responses[0][0]==='addAll'&&responses[0][1].includes('./manifest.webmanifest'),'安装时预缓存应用外壳');
+ check(responses[0][0]==='addAll'&&responses[0][1].includes('./manifest.webmanifest')&&responses[0][1].includes('./scripts/e2e-test.js'),'安装时预缓存应用外壳');
  let activatePromise;listeners.activate({waitUntil:p=>activatePromise=p});await activatePromise;
  check(responses.some(x=>x[0]==='delete'&&x[1]==='ielts-prep-static-v4'),'激活时清理旧版应用缓存');
  const cachedResponse={ok:true,clone(){return this}};

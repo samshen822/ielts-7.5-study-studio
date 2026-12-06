@@ -1,0 +1,143 @@
+'use strict';
+const { chromium } = require('playwright');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const port = Number(process.env.E2E_PORT || 4173);
+const baseURL = `http://127.0.0.1:${port}`;
+let server, browser, passed = 0;
+function check(condition, message) {
+  if (!condition) throw new Error(`FAIL ${message}`);
+  passed += 1; console.log(`PASS ${message}`);
+}
+async function text(locator) { return (await locator.innerText()).replace(/\s+/g, ' ').trim(); }
+async function run() {
+  server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: path.resolve(__dirname, '..'), stdio: 'ignore' });
+  for (let i=0;i<60;i++) {
+    try { const response=await fetch(baseURL); if(response.ok) break; } catch {}
+    await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  browser = await chromium.launch({headless:true, args:['--no-sandbox']});
+  const page = await browser.newPage({ viewport:{width:1365,height:900}, acceptDownloads:true, ignoreHTTPSErrors:true });
+  const pageErrors=[]; page.on('pageerror',error=>pageErrors.push(error.message));
+  page.on('console',message=>{if(message.type()==='error'&&!message.text().includes('ERR_CERT_AUTHORITY_INVALID'))pageErrors.push(message.text())});
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  check(await page.locator('#page-home').isVisible(),'首页首次加载且无空白页面');
+  check(await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
+  check(await page.locator('#band-score-result').innerText().then(t=>t.includes('Overall 7.5')),'显示默认 Overall 分数演算');
+
+  await page.getByRole('button',{name:/开始今天的练习/}).click();
+  check(await page.locator('#page-practice').isVisible(),'首页主要行动按钮导航至练习中心');
+  check((await text(page.locator('#question-title'))).includes('城市绿地'),'默认阅读练习正确渲染');
+  await page.getByRole('button',{name:'检查答案'}).click();
+  check((await text(page.locator('#toast'))).includes('先选择一个答案'),'阅读题空答案显示校验');
+  await page.locator('input[name="answer"][value="FALSE"]').check();
+  await page.getByRole('button',{name:/检查答案/}).click();
+  check((await text(page.locator('#feedback'))).includes('答对了'),'阅读选择题选项可判对并显示解释');
+  await page.getByRole('button',{name:/换一道题/}).click();
+  check((await text(page.locator('#question-title'))).includes('远程办公'),'阅读题切换进入下一题');
+
+  await page.getByRole('button',{name:/学习计划/}).click();
+  await page.locator('#plan-month-select').selectOption('7');
+  check((await text(page.locator('#plan-current-focus'))).includes('第 7 月'),'计划下拉可切换月份并更新目标');
+  check((await text(page.locator('#plan-grid'))).includes('题型专项'),'月计划同步更新阶段周训练模板');
+  await page.locator('[data-toggle-day="0"]').click();
+  check(await page.locator('[data-toggle-day="0"]').innerText().then(t=>t.includes('撤销')),'计划每日打卡交互更新状态');
+  await page.reload();
+  check(await page.locator('#plan-month-select').inputValue()==='7','月份与打卡在重新加载后持久保存');
+  check(await page.locator('[data-toggle-day="0"]').innerText().then(t=>t.includes('撤销')),'已完成打卡在重新加载后仍保留');
+  await page.getByRole('button',{name:/学习计划/}).click();
+  await page.locator('#plan-month-select').selectOption('4');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:/回到第 1 月/}).click();
+  check(await page.locator('#plan-month-select').inputValue()==='1','确认重置年度计划回到第1月');
+
+  await page.getByRole('button',{name:/学习记录/}).click();
+  check(await page.locator('#page-progress').isVisible(),'主导航切换学习记录页面');
+  const downloadPromise=page.waitForEvent('download');
+  await page.locator('#export-data').click();
+  const download = await downloadPromise;
+  check(download.suggestedFilename()==='ielts-prep-backup.json','JSON 备份导出触发正确文件名');
+  const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
+  const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
+  check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7,'JSON 备份包含计划、完成记录与月份状态');fs.unlinkSync(backupPath);
+
+  await page.getByRole('button',{name:/练习中心/}).click();
+  await page.getByRole('button',{name:/听力 Listening/}).click();
+  check(await page.locator('#audio-tools').innerText().then(t=>t.includes('播放示例朗读')),'听力快速练习入口包含播放器');
+  await page.locator('#listen-mode-select').selectOption('cambridge');
+  check(await page.locator('[data-listen-answer]').count()===40,'Cambridge 伴练渲染4部分共40题答题卡');
+  await page.locator('#cambridge-book').fill('Cambridge IELTS 18');await page.locator('#cambridge-test').fill('Test 2');
+  await page.locator('[data-listen-answer="1"]').fill('B');await page.locator('[data-listen-answer="1"]').blur();
+  await page.locator('.answer-key-panel summary').click();
+  await page.locator('#cambridge-key').fill(Array(40).fill('B').join(', '));
+  await page.locator('#listen-check-key').click();
+  check((await text(page.locator('#listen-result'))).includes('匹配 1/40'),'听力答案 key 支持40题并逐题对照');
+  check(JSON.parse(await page.evaluate(()=>localStorage.getItem('ielts-cambridge-companion-v1'))).answers[0]==='B','听力答题卡、书册/Test和答案 key 留在本地');
+  await page.locator('#cambridge-section').selectOption('3');
+  check(await page.locator('[data-listen-section]:visible').count()===1&&await page.locator('[data-listen-section="3"] [data-listen-answer]').count()===10,'听力单节筛选只显示目标 Section');
+  await page.locator('#listen-timer-start').click();check((await text(page.locator('#listen-timer-display'))).includes('剩余时间'),'听力30分钟计时可启动');await page.locator('#listen-timer-reset').click();
+  await page.reload();await page.locator('#page-practice').isVisible().catch(()=>{});
+  await page.getByRole('button',{name:/练习中心/}).click();await page.getByRole('button',{name:/听力 Listening/}).click();await page.locator('#listen-mode-select').selectOption('cambridge');
+  check(await page.locator('#cambridge-book').inputValue()==='Cambridge IELTS 18'&&await page.locator('[data-listen-answer="1"]').inputValue()==='B','重新加载后听力材料来源与答题仍可恢复');
+
+  await page.getByRole('button',{name:/写作 Writing/}).click();
+  check((await text(page.locator('#writing-tools'))).includes('Task 2'),'写作工作台挂载');
+  check((await text(page.locator('#writing-tools'))).includes('250 词'),'Task 2字数最低参考显示');
+  const task1=page.locator('[data-writing-task="academic1"]');await task1.click();
+  check((await text(page.locator('#writing-tools'))).includes('150 词'),'Academic Task 1 显示最低字数');
+  const draft='The proportion of public transport users rose steadily between 2010 and 2020.';
+  await page.locator('#essay-academic1').fill(draft);
+  check((await text(page.locator('#word-count-academic1'))).startsWith('12/150'),'写作字数统计随输入更新');
+  check(JSON.parse(await page.evaluate(()=>localStorage.getItem('ielts-writing-drafts-v1'))).academic1===draft,'写作草稿输入后自动保存');
+  await page.locator('#writing-start').click();check((await text(page.locator('#writing-timer-display'))).includes('计时中'),'写作倒计时可开始');await page.locator('#writing-stop').click();check((await text(page.locator('#writing-timer-display'))).includes('已暂停'),'写作倒计时可暂停');
+  await page.locator('[data-writing-view="full"]').click();
+  check(await page.locator('#essay-academic1').count()===1&&await page.locator('#essay-task2').count()===1,'完整写作模拟同时显示两任务编辑区');
+  await page.locator('#writing-reset').click();
+  const draftPromise=page.waitForEvent('download');
+  await page.locator('#writing-export').click();
+  const draftDownload=await draftPromise;check(draftDownload.suggestedFilename()==='ielts-writing-drafts.txt','写作草稿导出TXT');
+  const draftPath=path.join('/tmp',`ielts-e2e-drafts-${process.pid}.txt`);await draftDownload.saveAs(draftPath);check(fs.readFileSync(draftPath,'utf8').includes(draft),'导出文件包含写作草稿');fs.unlinkSync(draftPath);
+  await page.locator('#writing-track').selectOption('general');
+  check((await text(page.locator('#writing-tools'))).includes('General Training Task 1'),'General Training Task 1 書信任务可切换');
+  check((await text(page.locator('.writing-prompt'))).includes('You recently moved'),'General Training 提示文本正确');
+  await page.locator('[data-writing-task="task2"]').click();
+  check((await text(page.locator('#writing-tools'))).includes('250 词'),'General Training Task 2 仍提供字数提示');
+  await page.reload();await page.getByRole('button',{name:/练习中心/}).click();await page.getByRole('button',{name:/写作 Writing/}).click();
+  await page.waitForTimeout(20);check(await page.locator('#writing-track').inputValue()==='general','写作类别选择刷新后仍保持General Training');
+  await page.locator('[data-writing-task="general1"]').click();check(await page.locator('#essay-general1').inputValue()==='','GT Task1 有独立草稿区域');
+
+  await page.getByRole('button',{name:/口语 Speaking/}).click();
+  await page.locator('#speech-transcript').fill('I am agree with this idea. People is happy because cities are safer.');
+  check((await text(page.locator('#speech-feedback'))).includes('I agree'),'口语文本反馈呈现语法提示');
+  await page.locator('#speech-start').click();
+  check((await text(page.locator('#speech-status'))).includes('识别')||(await text(page.locator('#speech-status'))).includes('聆听'),'语音识别按钮启动浏览器流程或提供手动粘贴提示');
+  await page.reload();await page.getByRole('button',{name:/练习中心/}).click();await page.getByRole('button',{name:/阅读 Reading/}).click();
+  await page.locator('#session-minutes').fill('25');await page.locator('#session-note').fill('E2E记录备注');await page.locator('#save-session').click();
+  check((await text(page.locator('#toast'))).includes('练习已记录'),'学习记录保存成功提示');
+  check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-prep-studio-v1')).sessions[0].minutes)===25,'练习记录分钟数保存在localStorage');
+  check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-prep-studio-v1')).sessions[0].note)==='E2E记录备注','练习备注本地保存');
+  await page.getByRole('button',{name:/学习记录/}).click();
+  check((await text(page.locator('#history-list'))).includes('E2E记录备注'),'练习记录出现在历史页面');
+  page.once('dialog',dialog=>dialog.accept());await page.locator('#clear-history').click();
+  check(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-prep-studio-v1')).sessions.length)===0,'清空记录确认后清除练习记录');
+
+  const manifestResponse=await page.request.get(`${baseURL}/manifest.webmanifest`);const manifest=await manifestResponse.json();check(manifestResponse.ok()&&manifest.name.includes('IELTS'),'PWA manifest可读取');
+  check(manifest.icons.length>=2,'manifest声明多尺寸应用图标');
+  await page.goto(baseURL);check(await page.evaluate(()=>('serviceWorker'in navigator)),'浏览器支持Service Worker注册接口');
+  await page.evaluate(()=>navigator.serviceWorker.register('/service-worker.js'));
+  await page.waitForFunction(()=>navigator.serviceWorker.controller||navigator.serviceWorker.ready.then(r=>!!r.active),null,{timeout:10000});
+  check(await page.evaluate(async()=>!!navigator.serviceWorker.controller||!!(await navigator.serviceWorker.getRegistration('/'))?.active),'Service Worker成功注册并激活');
+  const offlineContext=await browser.newContext({viewport:{width:1280,height:800},ignoreHTTPSErrors:true});
+  const offlinePage=await offlineContext.newPage();await offlinePage.goto(baseURL,{waitUntil:'domcontentloaded'});await offlinePage.evaluate(()=>navigator.serviceWorker.ready);await offlineContext.setOffline(true);await offlinePage.reload({waitUntil:'domcontentloaded'});
+  check(await offlinePage.locator('#page-home').isVisible(),'网络离线时 PWA 可通过缓存载入首页');await offlineContext.setOffline(false);await offlineContext.close();
+
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(baseURL);
+  check(await page.locator('.sidebar').evaluate(el=>getComputedStyle(el).display==='block'&&getComputedStyle(el).position==='fixed'),'窄屏下导航转为底部固定导航');
+  check(await page.locator('body').evaluate(el=>el.scrollWidth<=window.innerWidth+1),'窄屏页面无横向溢出');
+  check(pageErrors.filter(message=>!message.includes('ERR_CERT_AUTHORITY_INVALID')).length===0,`运行过程中无应用端异常（${pageErrors.filter(message=>!message.includes('ERR_CERT_AUTHORITY_INVALID')).join('; ')||'0'}）`);
+  console.log(`\nE2E PASS: ${passed} browser assertions`);
+  await browser.close();browser=null;server.kill();server=null;
+}
+run().catch(async error=>{console.error(error);if(browser)await browser.close();if(server)server.kill();process.exitCode=1});

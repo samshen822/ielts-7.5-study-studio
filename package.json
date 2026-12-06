@@ -2,9 +2,13 @@
   "name": "ielts-7-5-study-studio",
   "version": "1.0.0",
   "private": true,
-  "description": "No-dependency IELTS 7.5 preparation dashboard and practice app",
+  "description": "IELTS 7.5 preparation dashboard and practice app with browser E2E tests",
   "scripts": {
-    "test": "node --check app.js && node scripts/smoke-test.js && node scripts/browser-test.js && node scripts/pwa-test.js",
-    "start": "python3 -m http.server 8080"
+    "test": "node --check app.js && node scripts/smoke-test.js && node scripts/browser-test.js && node scripts/pwa-test.js && node scripts/e2e-test.js",
+    "start": "python3 -m http.server 8080",
+    "e2e": "node scripts/e2e-test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }
