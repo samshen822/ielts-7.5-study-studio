@@ -1,6 +1,6 @@
 # 向 7.5 进发 · IELTS 7.5 Study Studio
 
-**版本 v0.1.3（package 0.1.3） · 作者 @Sam**
+**版本 v0.1.4（package 0.1.4） · 作者 @Sam**
 
 一款中文、响应式、无需账号或付费 API 的雅思备考 Web 应用（PWA）。包含学习总览、12 个月计划与打卡、阅读/听力/写作/口语练习、练习记录统计分析、错题复盘、个人词卡，以及完整 JSON 备份导出/导入恢复。全部状态落库于本机浏览器，不上传服务器。
 
@@ -19,12 +19,15 @@
 | 数据备份 | 完整 JSON 导出（含版本、作者、数量清单与完整性校验和）；导入恢复前校验，损坏/篡改/不兼容文件拒绝导入 |
 | PWA | manifest、图标、Service Worker 离线缓存、安装入口；桌面侧栏与手机底部导航 |
 
+## v0.1.4 更新
+
+- `npm test` 改走 `scripts/run-tests.js`：顺序运行语法检查与 storage/smoke/browser/pwa/e2e 各步并实时输出；任一步失败时把该步最后 40 行逐行以 GitHub Actions `::error::` annotation 输出，未登录也能在 run 页注释看到失败尾部，并以非零码退出。
+
 ## v0.1.3 更新
 
 - E2E 断言改为轮询等待异步渲染、落库、toast 与状态文案，消除时序脆弱点（断言强度不变）。
-- CI/Deploy 的 `npm test` 输出写入日志，失败时将最后 30 行以 GitHub Actions `::error::` annotation 输出，未登录也能在 run 页注释看到失败原因。
 
-## 数据落库说明（v0.1.3）
+## 数据落库说明（v0.1.4）
 
 - **主存储 IndexedDB**：数据库 `ielts-7.5-study-studio`，统一保存学习计划与打卡、练习记录、答题尝试与正确率、错题、词卡、Cambridge 答题卡、写作草稿与考试类型、当前练习位置（能力/题号/听力模式/写作任务）、每次练习的开始/结束时间与用时、错题间隔复习状态、提醒设置与本周目标等全部状态。IndexedDB 打开/读写带超时，超时自动降级 localStorage 并更新状态文案，不会长期卡在“正在打开本地数据库…”。
 - **localStorage 同步缓存/降级**：每次保存同步写入统一缓存与旧版键镜像；IndexedDB 不可用或写入失败时自动降级为 localStorage 保存，页面侧栏与学习记录页显示落库状态与最后保存时间。
@@ -62,12 +65,13 @@ npm test
 ## 项目结构
 
 ```text
-index.html                 应用页面（v0.1.3 · 作者 @Sam）
+index.html                 应用页面（v0.1.4 · 作者 @Sam）
 styles.css                 响应式样式
 storage.js                 IndexedDB 落库、迁移、备份校验与统计逻辑
 app.js                     页面交互与原创练习
-manifest.webmanifest       PWA 元数据（version 0.1.3 / author @Sam）
+manifest.webmanifest       PWA 元数据（version 0.1.4 / author @Sam）
 service-worker.js          离线缓存
+scripts/run-tests.js       npm test 入口（顺序跑各步，失败尾部打 ::error:: annotation）
 scripts/storage-test.js    存储层单元测试
 scripts/smoke-test.js      项目结构与安全边界检查
 scripts/browser-test.js    交互、本地存储与注入防护测试
@@ -102,7 +106,7 @@ scripts/e2e-test.js        Playwright Chromium 全局浏览器 E2E
 
 听力新增三种短小原创练习：多项选择、信息匹配、笔记填空，提供答案解释及错题复盘入口。这些是对一般题型练习流程的借鉴，不是 IELTS 官方题目、答案或音频。
 
-## 听力与口语声音处理（v0.1.3）
+## 听力与口语声音处理（v0.1.4）
 
 - **听力朗读**：快速练习与结构化题型都用浏览器语音合成（TTS）朗读原创脚本。点击播放时在用户手势内解锁（`resume` 后分句队列播放），优先 en-GB、其次 en-US/任意英文语音，支持停止/重播与 0.75×/0.9×/1×/1.1× 语速，并显示播放状态。先点「测试声音」确认能听到；**iPhone 请关闭侧边静音开关并调高音量**（静音开关会让网页朗读无声）。TTS 不可用、报错或长时间未启动时，页面会说明原因并自动展开脚本兜底。
 - **口语录音回放**：优先 `MediaRecorder` 录音（点击后请求麦克风权限，带录音计时），停止后用播放器回放自听；浏览器支持语音识别时同步转写，不支持时明确说明并保留粘贴转写分析。录音只在本机临时回放，**不上传、默认不落库**，刷新即消失。iPhone Safari 可能不支持语音识别，但录音回放可用（需允许麦克风）。

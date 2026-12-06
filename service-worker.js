@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ielts-prep-static-v13';
+const CACHE_NAME = 'ielts-prep-static-v14';
 const APP_SHELL = ['./', './index.html', './styles.css', './storage.js', './app.js', './package.json', './package-lock.json', './scripts/e2e-test.js', './scripts/smoke-test.js', './scripts/browser-test.js', './scripts/pwa-test.js', './manifest.webmanifest', './icons/icon-192.svg', './icons/icon-512.svg'];
 self.addEventListener('install', event => {event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));});
 self.addEventListener('activate', event => {event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME && key.startsWith('ielts-prep-static-')).map(key => caches.delete(key)))).then(() => self.clients.claim()));});
