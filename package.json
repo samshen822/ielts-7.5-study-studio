@@ -1,0 +1,10 @@
+{
+  "name": "ielts-7-5-study-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "No-dependency IELTS 7.5 preparation dashboard and practice app",
+  "scripts": {
+    "test": "node --check app.js && node scripts/smoke-test.js",
+    "start": "python3 -m http.server 8080"
+  }
+}

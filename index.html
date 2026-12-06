@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5ef">
+  <meta name="description" content="一款本地运行、无需账号和付费 API 的雅思 7.5 备考训练工具。">
+  <title>向 7.5 进发 · IELTS Prep</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#home" aria-label="向 7.5 进发首页"><span class="brand-mark">7.5</span><span>向 7.5 进发<small>IELTS STUDY STUDIO</small></span></a>
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item active" data-page="home"><span>⌂</span> 总览</button>
+        <button class="nav-item" data-page="plan"><span>▦</span> 学习计划</button>
+        <button class="nav-item" data-page="practice"><span>✎</span> 练习中心</button>
+        <button class="nav-item" data-page="progress"><span>↗</span> 学习记录</button>
+      </nav>
+      <div class="sidebar-note"><div class="note-icon">✦</div><strong>稳扎稳打，持续进步</strong><p>每天一点有效练习，让目标分数更近一步。</p></div>
+      <div class="sidebar-foot">你的练习保存在此浏览器中<br>无需账号，也不会上传数据。</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">IELTS STUDY STUDIO</span><h1 id="page-title">学习总览</h1></div><div class="top-actions"><span class="today" id="today-label"></span><button class="avatar" aria-label="学习者">S</button></div></header>
+
+      <section class="page active" id="page-home">
+        <div class="hero"><div class="hero-copy"><span class="pill light">你的目标 · OVERALL 7.5</span><h2>每一份练习，<br>都在靠近目标。</h2><p>把大目标拆成今天可以完成的小步骤。</p><button class="button button-dark" data-go="practice">开始今天的练习 <span>→</span></button></div><div class="hero-art" aria-hidden="true"><div class="ring ring-one"></div><div class="ring ring-two"></div><div class="hero-score">7.5<small>目标总分</small></div><span class="sparkle s1">✳</span><span class="sparkle s2">✦</span><span class="hero-label">ONE DAY<br>AT A TIME</span></div></div>
+        <div class="section-heading"><div><span class="eyebrow">YOUR SNAPSHOT</span><h2>备考快照</h2></div><button class="text-button" data-go="progress">查看记录 <span>→</span></button></div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>本周练习</span><span class="stat-icon peach">✎</span></div><strong id="week-minutes">0<small> 分钟</small></strong><div class="stat-foot"><span id="week-sessions">0 次练习</span><span class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></article>
+          <article class="stat-card"><div class="stat-top"><span>连续学习</span><span class="stat-icon yellow">✦</span></div><strong id="streak-count">0<small> 天</small></strong><div class="stat-foot"><span>每天一点，保持节奏</span><span class="streak-dots" id="streak-dots"></span></div></article>
+          <article class="stat-card band-card"><div class="stat-top"><span>目标分数</span><span class="stat-icon green">↗</span></div><strong>7.5</strong><div class="stat-foot"><span>IELTS Overall</span><span class="band-track"><i></i></span></div></article>
+        </div>
+        <div class="home-bottom">
+          <article class="panel focus-panel"><div class="panel-heading"><div><span class="eyebrow">TODAY'S FOCUS</span><h3>今天，先做这件事</h3></div><span class="focus-badge">建议 45 分钟</span></div><div class="focus-row"><span class="focus-number">01</span><div><strong>阅读 · 判断题定位训练</strong><p>练习区分 TRUE / FALSE / NOT GIVEN，避免凭常识推断。</p></div><button class="round-arrow" data-go="practice" aria-label="开始阅读练习">↗</button></div><div class="focus-row"><span class="focus-number">02</span><div><strong>写作 · Task 2 观点展开</strong><p>用一个具体例子支撑主题句，检查逻辑是否完整。</p></div><button class="round-arrow" data-go="practice" aria-label="开始写作练习">↗</button></div></article>
+          <article class="panel quote-panel"><div class="quote-symbol">“</div><span class="eyebrow">A SMALL REMINDER</span><blockquote>清晰表达，<br>胜过复杂表达。</blockquote><p>写作与口语，都从准确传达意思开始。</p><div class="quote-line"></div><span class="quote-tag">KEEP SHOWING UP</span></article>
+        </div>
+      </section>
+
+      <section class="page" id="page-plan">
+        <div class="intro-row"><div><span class="eyebrow">A PLAN THAT FITS YOUR DAY</span><h2>把目标拆成每天的进步</h2><p>安排可持续的训练节奏，完成后记得打卡。</p></div><button class="button button-outline" id="reset-plan">恢复默认计划</button></div>
+        <div class="plan-banner"><div><span class="pill light">建议节奏 · 每周 6 天</span><h3>四项能力，轮流练习，定期复盘。</h3><p>默认计划只是起点，可按你的考试日期和弱项调整。</p></div><div class="plan-illustration"><span>6</span><small>DAYS<br>A WEEK</small></div></div>
+        <div class="plan-grid" id="plan-grid"></div>
+      </section>
+
+      <section class="page" id="page-practice">
+        <div class="intro-row"><div><span class="eyebrow">PRACTICE ROOM</span><h2>练习中心</h2><p>选择一项能力，完成练习后记录时间与自评。</p></div><span class="practice-tag">不计时也可以，先开始就很好</span></div>
+        <div class="skill-tabs" role="tablist" aria-label="练习能力"><button class="skill-tab selected" data-skill="reading">阅读 Reading</button><button class="skill-tab" data-skill="listening">听力 Listening</button><button class="skill-tab" data-skill="writing">写作 Writing</button><button class="skill-tab" data-skill="speaking">口语 Speaking</button></div>
+        <div class="practice-layout"><article class="panel practice-card"><div class="practice-card-head"><span class="eyebrow" id="practice-kicker">READING · QUICK DRILL</span><span class="question-count" id="question-count">练习 1 / 3</span></div><h3 id="question-title"></h3><div class="passage" id="question-content"></div><div class="answer-area" id="answer-area"></div><div class="feedback" id="feedback" role="status" aria-live="polite"></div><div class="practice-controls"><button class="button button-outline" id="next-question">换一道题 ↻</button><button class="button button-dark" id="check-answer">检查答案 <span>→</span></button></div></article>
+          <aside class="panel log-card"><span class="eyebrow">SESSION LOG</span><h3>记录本次练习</h3><p class="muted">完成一道练习后，记录投入时间。写作和口语可自评。</p><label class="field-label" for="session-minutes">练习时长（分钟）</label><div class="input-with-unit"><input id="session-minutes" type="number" min="1" max="600" value="20"><span>分钟</span></div><label class="field-label" for="session-note">复盘笔记（选填）</label><textarea id="session-note" rows="4" placeholder="今天做得好的地方 / 下次要注意的…"></textarea><button class="button button-accent full-button" id="save-session">保存练习记录 <span>→</span></button><div class="privacy-hint">🔒 记录只保存在当前浏览器</div></aside>
+        </div>
+      </section>
+
+      <section class="page" id="page-progress">
+        <div class="intro-row"><div><span class="eyebrow">YOUR CONSISTENCY</span><h2>练习记录</h2><p>关注投入与习惯，分数评估请以正式模考为准。</p></div><button class="button button-outline" id="export-data">导出备份</button></div>
+        <div class="progress-overview"><article class="panel progress-total"><span class="eyebrow">TOTAL PRACTICE TIME</span><strong id="total-hours">0<span> 小时</span></strong><p id="total-summary">从第一次记录开始，你的练习会显示在这里。</p></article><article class="panel progress-skills"><span class="eyebrow">PRACTICE BY SKILL</span><div id="skill-breakdown"></div></article></div>
+        <article class="panel history-panel"><div class="panel-heading"><div><span class="eyebrow">RECENT SESSIONS</span><h3>最近的练习</h3></div><button class="text-button danger" id="clear-history">清空记录</button></div><div id="history-list" class="history-list"></div></article>
+        <p class="disclaimer">本工具用于自主备考与练习管理，不提供官方评分。自评与练习成绩不等于 IELTS 考试成绩。</p>
+      </section>
+      <footer class="footer">BUILT FOR STEADY PROGRESS <span>·</span> 数据保存在本地浏览器</footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
