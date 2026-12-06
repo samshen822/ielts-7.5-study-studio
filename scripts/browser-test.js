@@ -25,7 +25,7 @@ get('page-title').textContent='学习总览';
 const local={};const store={getItem:k=>local[k]??null,setItem:(k,v)=>{local[k]=v;}};
 const spoken=[];const speechSynthesis={cancel(){},speak(utterance){spoken.push(utterance);}};
 class SpeechSynthesisUtterance{constructor(text){this.text=text;this.lang='';}}
-const context={document,localStorage:store,window:{scrollTo(){},speechSynthesis,SpeechSynthesisUtterance},SpeechSynthesisUtterance,Date,Intl,Math,JSON,Array,String,Number,Blob:class{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},setTimeout:()=>0,clearTimeout(){},confirm:()=>true,console};
+const context={document,localStorage:store,window:{scrollTo(){},addEventListener(){},speechSynthesis,SpeechSynthesisUtterance},SpeechSynthesisUtterance,Date,Intl,Math,JSON,Array,String,Number,Blob:class{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},setTimeout:()=>0,clearTimeout(){},confirm:()=>true,console};
 vm.runInNewContext(app,context,{timeout:1000});
 function assert(ok,msg){if(!ok)throw Error(msg);console.log(`PASS ${msg}`);}
 assert(get('page-title').textContent==='学习总览','页面初始化并显示总览');
@@ -48,3 +48,9 @@ assert(get('audio-tools').innerHTML.includes('play-audio'),'听力题提供朗�
 get('play-audio').click();assert(spoken.length===1&&spoken[0].lang==='en-GB','播放调用本机英语语音合成');
 get('toggle-transcript').click();
 assert(!get('transcript-details').hidden&&get('transcript-details .transcript-copy').textContent.includes('photography class'),'听力脚本可按需展开核对');
+skills.find(x=>x.dataset.skill==='speaking').click();
+assert(!get('speaking-tools').hidden&&get('speech-start'),'口语练习界面可初始化');
+const sample='I learned to cook when I was a student. My mother showed me how to make a simple meal. I practised every weekend because I wanted to eat healthier food. For example, I learned to prepare soup and vegetables. It was useful because I became more independent.';
+get('speech-transcript').value=sample;get('speech-transcript').listeners.input();
+assert(get('speech-feedback').innerHTML.includes('回答偏短')||get('speech-feedback').innerHTML.includes('重复词')||get('speech-feedback').innerHTML.includes('完整')||get('speech-feedback').innerHTML.includes('基于转写'),'口语文本实时显示建议');
+assert(get('speech-feedback').innerHTML.includes('单词'),'口语分析提供可核对的文本统计');

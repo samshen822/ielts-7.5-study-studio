@@ -12,6 +12,9 @@ const checks=[
  ['练习记录本地读写与 JSON 导出',app.includes('localStorage.setItem')&&app.includes('localStorage.getItem')&&app.includes('ielts-prep-backup.json')],
  ['听力支持本机语音朗读和延迟展开原文',app.includes('SpeechSynthesisUtterance')&&app.includes('transcript-details')&&html.includes('id="audio-tools"')],
  ['含自动 Pages 部署工作流',fs.existsSync(path.join(root,'.github/workflows/deploy.yml'))],
+ ['含可离线缓存的 PWA 服务工作线程',fs.existsSync(path.join(root,'service-worker.js'))&&html.includes('navigator.serviceWorker.register')&&html.includes('rel="manifest"')&&fs.existsSync(path.join(root,'scripts/pwa-test.js'))&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('no-store')],
+ ['含可安装图标资源',fs.existsSync(path.join(root,'icons/icon-192.svg'))&&fs.existsSync(path.join(root,'icons/icon-512.svg'))],
+ ['口语包含转写及非官方启发式反馈',app.includes('SpeechRecognition')&&app.includes('analyseSpeaking')&&app.includes("type:'speaking'")],
  ['输入时长具有边界校验',app.includes('minutes<1||minutes>600')],
  ['用户笔记通过 HTML 转义后展示',app.includes("replace(/[&<>\"']/g")&&app.includes('esc(s.note')],
  ['小屏设备有响应式布局',css.includes('@media(max-width:700px)')]
