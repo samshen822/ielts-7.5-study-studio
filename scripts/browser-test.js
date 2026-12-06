@@ -35,6 +35,7 @@ function assert(ok,msg){if(!ok)throw Error(msg);console.log(`PASS ${msg}`);}
 assert(get('page-title').textContent==='学习总览','页面初始化并显示总览');
 assert(get('week-minutes').innerHTML.startsWith('0'),'空记录时本周练习统计为零');
 assert(get('question-title').textContent.includes('城市绿地'),'默认展示阅读题');
+assert(get('question-meta').textContent.includes('Passage 1')&&get('question-meta').textContent.includes('剑桥雅思风格原创练习，非真题'),'题目卡标注Passage/题型与原创非真题');
 get('check-answer').click();assert(get('toast').textContent==='先选择一个答案','空答案给出校验提示');
 get('free-response').value='FALSE';get('check-answer').click();
 assert(get('feedback').innerHTML.includes('答对了')&&get('feedback').innerHTML.includes('解题思路')&&get('feedback').innerHTML.includes('正确答案'),'答后给出判断、正确答案与解题思路');
@@ -42,6 +43,7 @@ assert(get('next-question').textContent.includes('下一道'),'答后下一道�
 get('next-question').click();assert(get('question-title').textContent.includes('远程办公'),'点下一道进入下一题并重置');
 skills.find(x=>x.dataset.skill==='writing').click();
 assert(get('writing-tools').innerHTML.includes('Task 1')&&get('writing-tools').innerHTML.includes('60 分钟'),'写作练习展示 Task 1/Task 2 及完整限时模式');
+assert(['折线图','柱状图','饼图','流程图','地图题','观点类','讨论类','利弊类','问题解决类'].every(k=>get('writing-tools').innerHTML.includes(k)),'写作题型选择覆盖图表五类与议论文四类');
 
 assert(get('writing-tools').innerHTML.includes('最低字数参考：250 词'),'Task 2 显示 250 词最低字数参考');
 allSelectors['[data-writing-task]'].find(x=>x.dataset.writingTask==='academic1').click();

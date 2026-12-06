@@ -84,3 +84,6 @@
 .approach{color:#43543f}
 .next-hint{color:#5c7451;font-weight:600}
 #next-question.next-ready,#listen-type-next.next-ready{background:#2f5d3a;color:#fff;border-color:#2f5d3a;font-weight:700;box-shadow:0 4px 14px rgba(47,93,58,.35)}
+
+/* v0.1.8 Cambridge-style structure (@Sam) */
+.cambridge-structure{margin:18px 0}.structure-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.structure-grid article{background:#f7f8f3;border:1px solid #e3e8dd;border-radius:12px;padding:14px}.structure-grid strong{display:block}.structure-grid span{color:#69756c;font-size:12px}.structure-grid p{line-height:1.7;color:#4c5a4f}.question-meta{color:#5c7451;font-size:12px;font-weight:700;margin:0 0 6px}
