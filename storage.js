@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.1.5 — local persistence layer (author: @Sam).
+ * IELTS 7.5 Study Studio v0.1.6 — local persistence layer (author: @Sam).
  * IndexedDB is the primary store; localStorage is a synchronous cache /
  * fallback and the migration source for pre-v0.1 data. No network access.
  * Product ideas (overview stats, record filters, heatmap/trend, wrong-answer
@@ -8,7 +8,7 @@
  * no code, question sources, word lists or assets were copied from it.
  */
 (function (global) {
-  const APP_VERSION = '0.1.5';
+  const APP_VERSION = '0.1.6';
   const SCHEMA_VERSION = 1;
   const DB_NAME = 'ielts-7.5-study-studio';
   const DB_VERSION = 1;
@@ -89,7 +89,7 @@
     const errorCount = Math.max(1, Math.round(num(r.errorCount, 1)));
     const level = Math.min(REVIEW_INTERVALS.length, Math.max(0, Math.round(num(r.reviewLevel, 0))));
     const mastered = r.mastered === true || r.status === 'mastered';
-    const reviewed = mastered || r.reviewed === true;
+    const reviewed = mastered || r.reviewed === true || r.status === 'reviewed';
     let next = str(r.nextReviewAt) || null;
     if (!next && !mastered) next = new Date(new Date(last).getTime() + REVIEW_INTERVALS[Math.min(level, 3)] * 86400000).toISOString();
     return { ...r, id: str(r.id) || `r-${first}-${Math.random().toString(36).slice(2, 7)}`,
@@ -139,7 +139,8 @@
       if (item.reviewLevel >= REVIEW_INTERVALS.length - 1) { item.mastered = true; item.reviewed = true; item.status = 'mastered'; item.nextReviewAt = null; }
       else { item.reviewLevel += 1; item.reviewed = true; item.status = 'reviewed'; item.nextReviewAt = new Date(at.getTime() + REVIEW_INTERVALS[item.reviewLevel] * 86400000).toISOString(); }
     }
-    item.lastReviewedAt = at.toISOString();
+    if (action === 'reopen') item.lastReviewedAt = null;
+    else item.lastReviewedAt = at.toISOString();
     return sortReview(list);
   }
   function dueReviews(queue, now) {

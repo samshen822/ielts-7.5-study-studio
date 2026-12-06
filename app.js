@@ -229,7 +229,7 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
     const fmt=(iso)=>iso?new Date(iso).toLocaleString('zh-CN',{hour12:false}):'—';
     const wrongHtml=queue.length?queue.map(item=>{
       const isDue=!item.mastered&&item.nextReviewAt&&new Date(item.nextReviewAt).getTime()<=Date.now();
-      return `<article class="study-item wrong-item ${item.mastered?'is-reviewed':''} ${isDue?'is-due':''}">
+      return `<article class="study-item wrong-item ${(item.mastered||item.reviewed||item.status==='reviewed'||item.status==='mastered')?'is-reviewed':''} ${isDue?'is-due':''}">
         <div><b>${isDue?'⚠ 到期 · ':''}${esc(item.title)}</b>
         <p>错因：${esc(item.reason||item.note||'未添加错因')}</p>
         ${item.myAnswer||item.correctAnswer?`<p>我的答案：<span class="wrong-answer">${esc(item.myAnswer||'（未填）')}</span> · 正确答案：<b>${esc(item.correctAnswer||'—')}</b></p>`:''}
@@ -354,7 +354,7 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function selectPlanMonth(month){state.selectedMonth=Math.max(1,Math.min(12,month));state.doneDays=[];state.plan=monthWeekPlan(state.selectedMonth);save();renderPlan()}
   function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
-  /* v0.1.5 audio: reliable TTS unlock + recording-first speaking (@Sam) */
+  /* v0.1.6 audio: reliable TTS unlock + recording-first speaking (@Sam) */
   let ttsRate=Number(localStorage.getItem('ielts-tts-rate-v1'))||0.9;
   if(![0.75,0.9,1,1.1].includes(ttsRate))ttsRate=0.9;
   let ttsToken=0,ttsPlaying=false;

@@ -66,7 +66,7 @@
 .wrong-actions button{white-space:nowrap}
 @media(max-width:700px){.study-item.wrong-item{grid-template-columns:1fr}.wrong-actions{display:flex;flex-wrap:wrap;justify-items:start}}
 
-/* v0.1.5 audio controls (@Sam) */
+/* v0.1.6 audio controls (@Sam) */
 .tts-status{font-size:10px;line-height:1.7;color:#69756c;margin:8px 0 0}
 .tts-rate-label{display:grid;gap:4px;font-size:10px;color:#677469}
 .tts-rate-label select{padding:7px 8px;border:1px solid #dfe5dc;border-radius:8px;background:#fff}
