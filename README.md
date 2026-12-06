@@ -44,10 +44,17 @@ GitHub Actions 会在推送至 `main`/`master`、Pull Request 和手动触发时
 index.html                 应用页面
 styles.css                 响应式样式
 app.js                     页面交互、练习示例和本地存储
-scripts/smoke-test.js      无依赖冒烟检查
+scripts/smoke-test.js      项目结构与安全边界检查
+scripts/browser-test.js    交互、本地存储与注入防护测试
 .github/workflows/ci.yml   GitHub Actions 验证工作流
 ```
 
 ## GitHub Pages（可选）
 
-这是纯静态站点，可以部署到 GitHub Pages。仓库 Settings → Pages 中选择从 `main` 分支的根目录发布即可；发布完成后，在 Pages 设置页查看站点地址。请注意：将仓库设为公开或启用 Pages 可能让源代码/站点对外可见，按需选择仓库可见性与组织政策。当前 CI 工作流只运行验证，不会自动发布网页。
+这是纯静态站点。推送到 `main` 后，`.github/workflows/deploy.yml` 会先运行测试，然后自动发布到 GitHub Pages；也可以在 Actions 标签手动触发。首次发布前，仓库 Pages 设置可能需要选择 GitHub Actions 作为部署来源。发布状态与站点地址可在 Actions 的 `Deploy IELTS Prep to GitHub Pages` 运行详情及仓库 Settings → Pages 查看。请注意：启用 Pages 会公开站点，按需遵循仓库可见性与组织政策。
+
+## 最新迭代
+
+- 听力练习增加英语朗读按钮（使用浏览器原生 Speech Synthesis）以及可按需展开的听力脚本；脚本默认折叠，练习时可先盲听。具体可用语音取决于设备与浏览器。
+- 增加本地交互回归测试：验证页面启动、答案提示、写作复盘、本地存储、统计汇总、笔记转义，以及听力朗读与脚本展开。
+- 新增 GitHub Pages 自动发布 workflow：推送 `main` 时先运行测试，再发布静态站点。

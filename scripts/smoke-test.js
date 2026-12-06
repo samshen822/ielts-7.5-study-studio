@@ -1,5 +1,21 @@
 'use strict';
-const fs=require('node:fs');const path=require('node:path');const root=path.resolve(__dirname,'..');
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8');const app=fs.readFileSync(path.join(root,'app.js'),'utf8');const css=fs.readFileSync(path.join(root,'styles.css'),'utf8');
-const checks=[['入口页面含应用挂载结构',html.includes('id="page-home"')&&html.includes('src="app.js"')],['四项能力均可练习', ['reading','listening','writing','speaking'].every(k=>app.includes(`${k}:`))],['本地练习持久化已实现',app.includes('localStorage.setItem')&&app.includes('localStorage.getItem')],['支持练习记录导出',app.includes('ielts-prep-backup.json')],['含移动端布局',css.includes('@media(max-width:700px)')]];
-let failed=false;for(const [name,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${name}`);if(!ok)failed=true}if(failed)process.exit(1);
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
+const css=fs.readFileSync(path.join(root,'styles.css'),'utf8');
+const checks=[
+ ['入口页面引用样式和脚本',html.includes('href="styles.css"')&&html.includes('src="app.js"')],
+ ['四项能力各有练习内容', ['reading','listening','writing','speaking'].every(k=>app.includes(`${k}:[`))],
+ ['每周包含七天学习计划', (app.match(/day:'[一二三四五六日]'/g)||[]).length===7],
+ ['练习记录本地读写与 JSON 导出',app.includes('localStorage.setItem')&&app.includes('localStorage.getItem')&&app.includes('ielts-prep-backup.json')],
+ ['听力支持本机语音朗读和延迟展开原文',app.includes('SpeechSynthesisUtterance')&&app.includes('transcript-details')&&html.includes('id="audio-tools"')],
+ ['含自动 Pages 部署工作流',fs.existsSync(path.join(root,'.github/workflows/deploy.yml'))],
+ ['输入时长具有边界校验',app.includes('minutes<1||minutes>600')],
+ ['用户笔记通过 HTML 转义后展示',app.includes("replace(/[&<>\"']/g")&&app.includes('esc(s.note')],
+ ['小屏设备有响应式布局',css.includes('@media(max-width:700px)')]
+];
+let failed=false;
+for(const [name,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${name}`);if(!ok)failed=true}
+if(failed)process.exit(1);

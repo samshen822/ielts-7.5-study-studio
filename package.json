@@ -4,7 +4,7 @@
   "private": true,
   "description": "No-dependency IELTS 7.5 preparation dashboard and practice app",
   "scripts": {
-    "test": "node --check app.js && node scripts/smoke-test.js",
+    "test": "node --check app.js && node scripts/smoke-test.js && node scripts/browser-test.js",
     "start": "python3 -m http.server 8080"
   }
 }
