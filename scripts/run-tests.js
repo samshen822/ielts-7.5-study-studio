@@ -1,5 +1,5 @@
 'use strict';
-/* v0.1.8 test runner (@Sam): run each test step sequentially with live output.
+/* v0.2.0 test runner (@Sam): run each test step sequentially with live output.
    On failure, emit ONE GitHub Actions ::error:: annotation (multi-line via
    %0A) with the step name, FAIL/Error lines and the last 15 output lines,
    so the failure tail is visible on the run page without opening
@@ -13,6 +13,12 @@ const root = path.resolve(__dirname, '..');
 const steps = [
   ['syntax storage.js', ['--check', 'storage.js']],
   ['syntax app.js', ['--check', 'app.js']],
+  ['syntax bank-listening.js', ['--check', 'bank-listening.js']],
+  ['syntax bank-reading.js', ['--check', 'bank-reading.js']],
+  ['syntax bank-writing-speaking.js', ['--check', 'bank-writing-speaking.js']],
+  ['syntax bank-foundation.js', ['--check', 'bank-foundation.js']],
+  ['syntax bank-path.js', ['--check', 'bank-path.js']],
+  ['question-bank-test', ['scripts/question-bank-test.js']],
   ['storage-test', ['scripts/storage-test.js']],
   ['smoke-test', ['scripts/smoke-test.js']],
   ['browser-test', ['scripts/browser-test.js']],

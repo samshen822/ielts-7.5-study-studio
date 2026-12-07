@@ -5,7 +5,7 @@
   const CAMBRIDGE_KEY='ielts-cambridge-companion-v1';
   const VOCAB_KEY='ielts-vocab-deck-v1';
   const REVIEW_KEY='ielts-review-queue-v1';
-  const SKILLS = {reading:{name:'阅读 Reading',icon:'▤'},listening:{name:'听力 Listening',icon:'♫'},writing:{name:'写作 Writing',icon:'✎'},speaking:{name:'口语 Speaking',icon:'◖'}};
+  const SKILLS = {reading:{name:'阅读 Reading',icon:'▤'},listening:{name:'听力 Listening',icon:'♫'},writing:{name:'写作 Writing',icon:'✎'},speaking:{name:'口语 Speaking',icon:'◖'},foundation:{name:'基础训练 Foundation',icon:'◆'}};
   const DEFAULT_PLAN = [
     {day:'一',skill:'reading',title:'阅读 · 定位与判断',detail:'限时完成一组判断题，标出原文依据。',minutes:35},
     {day:'二',skill:'listening',title:'听力 · 场景与拼写',detail:'练习一组 Section 2，复盘同义替换。',minutes:35},
@@ -73,32 +73,7 @@
     {number:3,title:'Part 3 · 教育培训讨论',hint:'通常为两至三位说话者讨论学习/项目。',types:'多选、观点匹配、句子填空'},
     {number:4,title:'Part 4 · 学术主题独白',hint:'通常为一位讲话者连续介绍学术主题。',types:'笔记/摘要/句子填空、短答题'}
   ];
-  const WRITING_TASKS = {
-    academic1:{meta:'Writing Task 1 · 折线图',label:'Task 1 · 折线图',minutes:20,minWords:150,title:'Academic Task 1',prompt:`练习图表（原创模拟数据）
-某城市公共交通通勤比例：2010 年为 42%，2015 年为 48%，2020 年为 61%；私家车分别为 51%、45%、34%；其他方式分别为 7%、7%、5%。
-
-用自己的话总结主要特征，并在适当处进行比较。写连贯的学术/中性文本，不要列要点。\n\n范文提纲：改写题干→Overview（公交升、私家车降）→分时段对比关键数据→简短总结。评分要点 TA/TR 覆盖主要特征、CC 段落衔接、LR 趋势词汇、GRA 比较结构与时态。`,checks:['开头准确改写图表主题与单位','Overview 概括 1–2 个最显著趋势/特征','正文选取关键数据作准确比较，而非逐项抄录','检查时态、数字、单位和比较结构']},
-    academicMap:{meta:'Writing Task 1 · 地图题',label:'Task 1 · 地图题',minutes:20,minWords:150,title:'Academic Task 1 · 地图/流程',prompt:`练习任务（原创文字情境）
-一座社区图书馆改建：旧布局有入口、中央借阅台、东侧阅览区、西侧儿童区。改建后，借阅台移至入口旁，儿童区移至楼上；原阅览区改成电脑区，原西侧儿童区增设咖啡角。
-
-总结主要变化，并比较改建前后布局。写连贯的学术/中性文本，不要列要点。\n\n范文提纲：改写→Overview（功能分区重组）→按区域对比前后→总结。评分要点 TA/TR 主要变化、CC 空间顺序、LR 方位与变化词、GRA 被动与现在时。`,checks:['开头说明图示内容和时间/布局','Overview 概括最重要变化','方位与变化词表达清楚、准确','检查段落组织、时态和介词']},
-    general1:{meta:'Writing Task 1 · GT 书信',label:'Task 1 · GT 书信',minutes:20,minWords:150,title:'General Training Task 1',prompt:`练习任务（原创题）
-You recently moved to a new neighbourhood and want to join a local sports club. Write a letter to the club manager. In your letter:
-• explain why you are writing
-• describe the kind of activities you are interested in
-• ask about membership fees and opening times
-
-使用适当的书信语气；覆盖全部要点并写成连贯正文。\n\n范文提纲：目的→兴趣活动→询问费用与时间→礼貌结尾。评分要点 TA/TR 三要点全覆盖、CC 段落清楚、LR 语气得体、GRA 疑问句准确。`,checks:['称呼和语气与收信对象匹配','覆盖题目所有要点且有必要细节','段落安排清楚，目的明确','检查格式、时态、拼写和语气一致']},
-    task2:{meta:'Writing Task 2 · 观点类',label:'Task 2 · 观点类',minutes:40,minWords:250,title:'Task 2 · Essay',prompt:`Some people believe that cities should spend more money on public transport than on building new roads. To what extent do you agree or disagree?
-
-解释并论证你的观点，使用相关理由和例子。写成连贯的学术/中性文章，不要使用要点列表。\n\n范文提纲：立场→理由一（效率/公平）+例子→让步与反驳→结论重申。评分要点 TR 立场一致、CC 论证链、LR 话题词汇、GRA 条件句与名词化。`,checks:['明确回应题目全部要求，立场清晰且一致','主体论点有解释和相关例证','段落逻辑清楚，衔接自然不过度','检查词汇准确度、复杂句范围、语法和标点']},
-    academicBar:{meta:'Writing Task 1 · 柱状图',label:'Task 1 · 柱状图',minutes:20,minWords:150,title:'Academic Task 1 · 柱状图',prompt:`练习图表（原创模拟数据）\n某大学四个学院女生占比：工程 28%、医学 64%、商科 52%、教育 71%。\n\n总结主要特征并作比较。\n\n范文提纲：改写→Overview（教育最高、工程最低）→分组对比（高/低）→总结。评分要点 TA/TR 覆盖四类、CC 分组逻辑、LR 比例表达、GRA 比较级。`,checks:['Overview 点明最高/最低','分组比较而非逐项罗列','比例与百分比表达准确','比较结构无误']},
-    academicPie:{meta:'Writing Task 1 · 饼图',label:'Task 1 · 饼图',minutes:20,minWords:150,title:'Academic Task 1 · 饼图',prompt:`练习图表（原创模拟数据）\n一户家庭月支出：住房 35%、食物 25%、交通 15%、教育 15%、其他 10%。\n\n总结主要特征并作比较。\n\n范文提纲：改写→Overview（住房最大、其他最小）→大项与小项对比→总结。评分要点 TA/TR 份额完整、CC 由大到小、LR 占比词汇、GRA 主谓一致。`,checks:['Overview 概括最大/最小份额','合并小项作对比','百分比合计无误','避免重复 the percentage of']},
-    academicProcess:{meta:'Writing Task 1 · 流程图',label:'Task 1 · 流程图',minutes:20,minWords:150,title:'Academic Task 1 · 流程图',prompt:`练习流程（原创文字情境）\n瓶装水生产：取水→过滤→消毒→灌装→贴标→装箱出厂，共六个步骤。\n\n总结该流程的主要阶段。\n\n范文提纲：改写→Overview（六步、由取水到出厂）→前三步→后三步。评分要点 TA/TR 步骤完整、CC 顺序词、LR 流程动词、GRA 被动语态。`,checks:['Overview 说明步骤数与起止','顺序词自然不重复','被动语态准确','不加入个人观点']},
-    task2Discussion:{meta:'Writing Task 2 · 讨论类',label:'Task 2 · 讨论类',minutes:40,minWords:250,title:'Task 2 · 讨论类',prompt:`Some people think children should start school at a very early age, while others believe they should start later. Discuss both views and give your opinion.\n\n范文提纲：引言→早入学观点+理由→晚入学观点+理由→个人立场→结论。评分要点 TR 双方+立场齐全、CC 对比衔接、LR 教育词汇、GRA 让步从句。`,checks:['双方观点都展开','个人立场明确','让步与对比自然','结论回扣立场']},
-    task2Advantages:{meta:'Writing Task 2 · 利弊类',label:'Task 2 · 利弊类',minutes:40,minWords:250,title:'Task 2 · 利弊类',prompt:`More and more people are working from home. Do the advantages of this development outweigh the disadvantages?\n\n范文提纲：立场（利大于弊）→优势+例子→弊端+为何可控→结论。评分要点 TR 明确权衡、CC 利弊对照、LR 工作话题词、GRA 比较与条件句。`,checks:['明确回答 outweigh','利弊都有例子','权衡逻辑清楚','立场前后一致']},
-    task2Problem:{meta:'Writing Task 2 · 问题解决类',label:'Task 2 · 问题解决类',minutes:40,minWords:250,title:'Task 2 · 问题解决类',prompt:`Traffic congestion in large cities is getting worse. What are the causes of this problem and what measures could be taken to solve it?\n\n范文提纲：引言→原因（车辆增长/规划）→措施（公交/收费）并对应原因→结论。评分要点 TR 原因与措施对应、CC 因果衔接、LR 城市交通词、GRA 情态与被动。`,checks:['原因与措施一一对应','措施具体可行','因果连接词准确','结论简洁重申']}
-  };
+  const WRITING_TASKS = ((typeof IELTS_BANK_WRITING_SPEAKING !== 'undefined' ? IELTS_BANK_WRITING_SPEAKING : (typeof window !== 'undefined' ? window.IELTS_BANK_WRITING_SPEAKING : null)) || {}).writingTasks || {};
   const LISTENING_TYPES = {
     choice:{meta:'Section 2 · 多项选择',title:'原创多项选择',text:'The museum is open from Tuesday to Sunday. Visitors can enter free of charge on Wednesday afternoons. The guided tour begins at 2:15 p.m. and lasts forty minutes.',question:'哪项信息与说明一致？',options:['博物馆周一开放','周三下午免费入场','导览从下午两点半开始'],answer:'周三下午免费入场',approach:'先听时间限定词：free 只对应 Wednesday afternoons；2:15 与“两点半”不符，周一闭馆，逐项排除。',explain:'免费入场时间限定在 Wednesday afternoons；导览为 2:15 开始。'},
     matching:{meta:'Section 3 · 信息匹配',title:'原创信息匹配',text:'Maya prefers quiet places with access to books. Leo wants somewhere to practise music in the evening. Nina is looking for outdoor activities near the river.',question:'Maya 最需要哪种设施？',options:['图书阅览空间','晚间音乐室','河边户外活动'],answer:'图书阅览空间',approach:'抓人物关键词：Maya = quiet + books，直接匹配图书阅览空间；其余是 Leo/Nina 的需求。',explain:'Maya 明确提到 quiet places 和 access to books。'},
@@ -145,8 +120,58 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
       {meta:'Speaking Part 3 · 抽象讨论',title:'口语 Part 3 · 环境责任',text:'讨论题\nWho should be responsible for protecting the environment, individuals or governments?\nWhat can ordinary people do in daily life?\n\n观点+理由+例子。',question:'录音回答，或写下要点。',type:'speaking',answer:null,approach:'框架：立场→双方责任分工→日常例子；Band 7.5：情态动词（should/ought to）与被动结构准确。',explain:'自检：立场是否清晰？例子是否具体可行？'}
     ]
   };
+  /* v0.2.0 complete question bank merge (@Sam): legacy quick questions stay
+     first so old indexes / wrong-answer redo links keep pointing at the
+     same items; the 12-set bank is appended after them. */
+  const BANK_LISTENING = (typeof IELTS_BANK_LISTENING !== 'undefined' ? IELTS_BANK_LISTENING : (typeof window !== 'undefined' ? window.IELTS_BANK_LISTENING : null)) || {sets:[]};
+  const BANK_READING = (typeof IELTS_BANK_READING !== 'undefined' ? IELTS_BANK_READING : (typeof window !== 'undefined' ? window.IELTS_BANK_READING : null)) || {sets:[]};
+  const BANK_WS = (typeof IELTS_BANK_WRITING_SPEAKING !== 'undefined' ? IELTS_BANK_WRITING_SPEAKING : (typeof window !== 'undefined' ? window.IELTS_BANK_WRITING_SPEAKING : null)) || {writingTasks:{},speaking:[]};
+  const BANK_FOUNDATION = (typeof IELTS_BANK_FOUNDATION !== 'undefined' ? IELTS_BANK_FOUNDATION : (typeof window !== 'undefined' ? window.IELTS_BANK_FOUNDATION : null)) || {items:[]};
+  const BANK_PATH = (typeof IELTS_BANK_PATH !== 'undefined' ? IELTS_BANK_PATH : (typeof window !== 'undefined' ? window.IELTS_BANK_PATH : null)) || {weeks:[],phases:[],disclaimer:''};
+  const LEGACY_COUNTS = {reading:QUESTIONS.reading.length, listening:QUESTIONS.listening.length};
+  const bankListeningQuestions = (BANK_LISTENING.sets||[]).flatMap(set => (set.sections||[]).flatMap(section => (section.questions||[]).map(q => ({
+    ...q, skill:'listening', set:q.set||set.set, section:q.section||section.section,
+    group:q.group||`Section ${q.section||section.section}`,
+    meta:q.meta||`Listening Set ${q.set||set.set} · Section ${q.section||section.section} · ${q.type||''}`,
+    script:q.script||section.script||'', audio:q.audio||q.script||section.script||'',
+    text:q.text||`听力脚本（先尝试作答，再展开核对）\n${q.script||section.script||''}`
+  }))));
+  const bankReadingQuestions = (BANK_READING.sets||[]).flatMap(set => (set.passages||[]).flatMap(passage => (passage.questions||[]).map(q => ({
+    ...q, skill:'reading', set:q.set||set.set, passage:q.passage||passage.passage,
+    group:q.group||`Passage ${q.passage||passage.passage}`,
+    meta:q.meta||`Reading Set ${q.set||set.set} · Passage ${q.passage||passage.passage} · ${q.type||''}`,
+    text:q.text||passage.text||''
+  }))));
+  QUESTIONS.listening.push(...bankListeningQuestions);
+  QUESTIONS.reading.push(...bankReadingQuestions);
+  if ((BANK_WS.speaking||[]).length) QUESTIONS.speaking = BANK_WS.speaking.map(q => ({
+    ...q, skill:'speaking', group:q.group||`Part ${q.part||''}`,
+    meta:q.meta||`Speaking Part ${q.part||''} · ${q.topic||q.type||''}`,
+    type:q.type||'speaking', answer:q.answer??null
+  }));
+  QUESTIONS.foundation = (BANK_FOUNDATION.items||[]).map(q => ({
+    ...q, skill:'foundation', difficulty:typeof q.difficulty==='number'?`Level ${q.difficulty}`:q.difficulty, group:q.group||q.category||'基础训练',
+    meta:q.meta||`基础训练 · ${q.type||q.category||''} · ${q.topic||''}`,
+    text:q.text||q.question||''
+  }));
+  const bankWritingItems = Object.entries(WRITING_TASKS).map(([key,task]) => ({
+    ...task, id:task.id||key, key, skill:'writing',
+    group:task.group||`Task ${task.task||(key.startsWith('task2')?2:1)}`,
+    type:task.type||task.label||task.meta||'写作任务',
+    title:task.title||task.label||key,
+    question:task.prompt||'', text:task.prompt||''
+  }));
+  const BANK_CATALOG = [
+    ...bankListeningQuestions,
+    ...bankReadingQuestions,
+    ...bankWritingItems,
+    ...QUESTIONS.speaking,
+    ...QUESTIONS.foundation
+  ];
+  const BANK_BY_ID = new Map(BANK_CATALOG.map(q => [q.id, q]));
   const Store = (typeof IELTSStorage !== 'undefined') ? IELTSStorage : null;
   let attempts = [], cambridgeState = {}, writingDrafts = {}, goals = {weeklyMinutes:300,targetBand:7.5};
+  let pathState = {currentWeek:1,doneTasks:{},diagnostic:null,setSession:null};
   let reminders = {enabled:true,dailyTime:'20:00',wrongDue:true,streak:true,weeklyGoal:true,notifications:false,lastNotified:{}};
   let practiceTimer = null, practiceTick = null;
   let storageStatus = {mode:'localstorage', lastSavedAt:null, error:null};
@@ -162,10 +187,10 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
     : {sessions:[], plan:DEFAULT_PLAN, doneDays:[], selectedMonth:1};
   let reviewQueue = bootState ? bootState.reviewQueue : [];
   let vocabDeck = bootState ? bootState.vocabDeck : [];
-  if(bootState){ attempts=bootState.attempts; cambridgeState=bootState.cambridge; writingDrafts=bootState.writing.drafts; goals=bootState.goals; reminders=bootState.reminders; }
+  if(bootState){ pathState=bootState.path||pathState; attempts=bootState.attempts; cambridgeState=bootState.cambridge; writingDrafts=bootState.writing.drafts; goals=bootState.goals; reminders=bootState.reminders; }
   let listenType = bootState ? bootState.position.listenType : 'choice';
   let skill = bootState ? bootState.position.skill : 'reading';
-  let indexes = bootState ? {...bootState.position.indexes} : {reading:0,listening:0,writing:0,speaking:0};
+  let indexes = bootState ? {reading:0,listening:0,writing:0,speaking:0,foundation:0,...bootState.position.indexes} : {reading:0,listening:0,writing:0,speaking:0,foundation:0};
   let answered=false, toastTimer;
   let listenView = bootState ? bootState.position.listenView : 'quick';
   let writingTrack = bootState ? bootState.writing.track : 'academic';
@@ -179,14 +204,14 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
       cambridge:cambridgeState,
       writing:{track:writingTrack, view:writingView, drafts:writingDrafts},
       position:{skill, indexes, listenView, listenType},
-      goals, reminders,
+      goals, reminders, path:pathState,
       meta:(bootState&&bootState.meta)||{}};
   }
   function applyUnified(u){
     state={sessions:u.sessions, plan:u.plan.plan.length?u.plan.plan:monthWeekPlan(u.plan.selectedMonth), doneDays:u.plan.doneDays, selectedMonth:u.plan.selectedMonth};
     reviewQueue=u.reviewQueue; vocabDeck=u.vocabDeck; attempts=u.attempts;
-    cambridgeState=u.cambridge; writingDrafts=u.writing.drafts; goals=u.goals; reminders=u.reminders;
-    skill=u.position.skill; indexes={...u.position.indexes}; listenView=u.position.listenView; listenType=u.position.listenType;
+    cambridgeState=u.cambridge; writingDrafts=u.writing.drafts; goals=u.goals; reminders=u.reminders; pathState=u.path||pathState;
+    skill=u.position.skill; indexes={reading:0,listening:0,writing:0,speaking:0,foundation:0,...u.position.indexes}; listenView=u.position.listenView; listenType=u.position.listenType;
     writingTrack=u.writing.track; writingView=u.writing.view;
     $$('.skill-tab').forEach(x=>x.classList.toggle('selected',x.dataset.skill===skill));
   }
@@ -226,9 +251,9 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
     const endedAt=new Date().toISOString();
     return {startedAt:practiceTimer?practiceTimer.startedAt:endedAt,endedAt,durationSec:practiceElapsedSec()};
   }
-  function recordAttempt(attemptSkill,kind,title,correct,total){
+  function recordAttempt(attemptSkill,kind,title,correct,total,meta={}){
     const timing=finishPracticeTiming();
-    attempts.unshift({id:`a-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,at:timing.endedAt,date:dateKey(),skill:attemptSkill,kind,title,correct,total:total||1,...timing});
+    attempts.unshift({id:`a-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,at:timing.endedAt,date:dateKey(),skill:attemptSkill,kind,title,correct,total:total||1,questionId:meta.questionId||meta.id||'',questionType:meta.questionType||meta.type||'',topic:meta.topic||'',set:meta.set||0,group:meta.group||'',...timing});
     attempts=attempts.slice(0,2000); persist();
   }
   function renderStorageStatus(){
@@ -293,7 +318,7 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function exportStudyTools(){const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),reviewQueue,vocabDeck},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ielts-personal-review.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('复习数据备份已导出')}
   function recordMissed(q,reason,details={}){
     const itemSkill=details.skill||skill;
-    addReview({id:details.id||`q-${itemSkill}-${q.title}`,title:`${SKILLS[itemSkill].name} · ${q.title}`,questionTitle:q.title,skill:itemSkill,
+    addReview({id:details.id||q.id||`q-${itemSkill}-${q.title}`,title:`${SKILLS[itemSkill].name} · ${q.title}`,questionTitle:q.title,skill:itemSkill,
       note:reason||q.explain||'再次复核题目证据',reason:reason||q.explain||'再次复核题目证据',
       myAnswer:details.myAnswer||'',correctAnswer:details.correctAnswer||q.answer||'',
       redo:details.redo||{skill:itemSkill,index:indexes[itemSkill],listenView,listenType}});
@@ -301,7 +326,7 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function notify(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
   function dateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
   function parseDate(key){const [y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d)}
-  function showPage(page){if(page!=='practice'&&activeRecognition)stopSpeechPractice();$$('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${page}`));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const names={home:'学习总览',plan:'学习计划',practice:'练习中心',progress:'练习记录'};$('#page-title').textContent=names[page]||names.home;window.scrollTo({top:0,behavior:'smooth'});if(page==='progress')renderProgress();if(page==='plan')renderPlan();if(page==='home')renderHome();renderReminders()}
+  function showPage(page){if(page!=='practice'&&activeRecognition)stopSpeechPractice();$$('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${page}`));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const names={home:'学习总览',plan:'学习计划',practice:'练习中心',bank:'52周题库',progress:'练习记录'};$('#page-title').textContent=names[page]||names.home;window.scrollTo({top:0,behavior:'smooth'});if(page==='progress')renderProgress();if(page==='plan')renderPlan();if(page==='home')renderHome();if(page==='bank'){renderDiagnostic();renderPath();renderBank()}renderReminders()}
   function skillKeyName(key){return SKILLS[key]?.name||key}
   function weekStart(date=new Date()){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());const weekday=(d.getDay()+6)%7;d.setDate(d.getDate()-weekday);return d}
   function currentStreak(){const unique=[...new Set(state.sessions.map(s=>s.date))].sort().reverse();if(!unique.length)return 0;const today=dateKey(),yesterday=dateKey(new Date(Date.now()-86400000));if(unique[0]!==today&&unique[0]!==yesterday)return 0;let count=0,expected=parseDate(unique[0]);for(const key of unique){if(dateKey(expected)!==key)break;count++;expected.setDate(expected.getDate()-1)}return count}
@@ -369,7 +394,7 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
     }
     if(changed)persist();
   }
-  function renderHome(){const monday=weekStart();const weekly=state.sessions.filter(s=>parseDate(s.date)>=monday);$('#week-minutes').innerHTML=`${weekly.reduce((n,s)=>n+(Number(s.minutes)||0),0)}<small> 分钟</small>`;$('#week-sessions').textContent=`${weekly.length} 次练习`;const streak=currentStreak();$('#streak-count').innerHTML=`${streak}<small> 天</small>`;$('#streak-dots').innerHTML=Array.from({length:7},(_,i)=>`<i class="${i<Math.min(streak,7)?'on':''}"></i>`).join('');renderReminders()}
+  function renderHome(){renderYearOverview();const monday=weekStart();const weekly=state.sessions.filter(s=>parseDate(s.date)>=monday);$('#week-minutes').innerHTML=`${weekly.reduce((n,s)=>n+(Number(s.minutes)||0),0)}<small> 分钟</small>`;$('#week-sessions').textContent=`${weekly.length} 次练习`;const streak=currentStreak();$('#streak-count').innerHTML=`${streak}<small> 天</small>`;$('#streak-dots').innerHTML=Array.from({length:7},(_,i)=>`<i class="${i<Math.min(streak,7)?'on':''}"></i>`).join('');renderReminders()}
   function calculateOverall(scores){const mean=scores.reduce((sum,value)=>sum+Number(value||0),0)/4;const rounded=Math.floor(mean*2+0.5)/2;return{mean,rounded}}
   function updateBandPlanner(){const selects=$$('[data-band]');if(selects.length!==4)return;const scores=selects.map(el=>Number(el.value));const {mean,rounded}=calculateOverall(scores);$('#band-score-result').textContent=`${scores.map(v=>v.toFixed(1)).join(' + ')} = ${scores.reduce((a,b)=>a+b,0).toFixed(1)}；平均 ${mean.toFixed(3).replace(/0+$/,'').replace(/\.$/,'')} → Overall ${rounded.toFixed(1)}`;}
   function monthPhase(month){return month<=3?'foundation':month<=6?'bridge':month<=9?'ielts':'sprint'}
@@ -377,6 +402,278 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function renderPlan(){const month=Math.max(1,Math.min(12,Number(state.selectedMonth)||1));const item=YEAR_PLAN[month-1];state.plan=monthWeekPlan(month);const select=$('#plan-month-select');if(select)select.value=String(month);const progress=$('#plan-month-progress');if(progress)progress.textContent=`已选择第 ${month}/12 月 · ${item.phase}`;const intro=$('#plan-current-focus');if(intro)intro.innerHTML=`<strong>第 ${month} 月 · ${esc(item.title)}</strong><p>${esc(item.goal)}</p><p><b>本月重点：</b>${esc(item.focus)}</p><p><b>阶段检查：</b>${esc(item.gate)}</p>`;const roadmap=$('#year-roadmap');if(roadmap)roadmap.innerHTML=YEAR_PLAN.map(m=>`<article class="roadmap-month ${m.month===month?'current':''}"><span class="roadmap-number">${String(m.month).padStart(2,'0')}</span><span class="roadmap-phase">${esc(m.phase)}</span><h4>${esc(m.title)}</h4><p>${esc(m.goal)}</p><details><summary>本月重点与过关自查</summary><p><b>训练：</b>${esc(m.focus)}</p><p><b>自查：</b>${esc(m.gate)}</p></details><button type="button" class="text-button roadmap-select" data-select-month="${m.month}">${m.month===month?'当前月份':'查看本月计划'}</button></article>`).join('');$$('[data-select-month]',roadmap||document).forEach(btn=>btn.addEventListener('click',()=>selectPlanMonth(Number(btn.dataset.selectMonth))));const grid=$('#plan-grid');grid.innerHTML=state.plan.map((p,i)=>`<article class="panel plan-day ${state.doneDays.includes(i)?'done':''}"><div class="day-number">${p.day.split(' · ')[0]}</div><div><h4>${esc(p.title)}</h4><p>${esc(p.detail)}</p></div><button class="text-button" data-toggle-day="${i}" aria-label="标记${esc(p.title)}${state.doneDays.includes(i)?'未完成':'完成'}">${state.doneDays.includes(i)?'撤销':'完成'} · ${p.minutes?`${Math.floor(p.minutes/60)}小时${p.minutes%60?`${p.minutes%60}分钟`:''}`:'休息'}</button></article>`).join('');$$('[data-toggle-day]',grid).forEach(btn=>btn.addEventListener('click',()=>{const i=Number(btn.dataset.toggleDay);state.doneDays=state.doneDays.includes(i)?state.doneDays.filter(x=>x!==i):[...state.doneDays,i];save();renderPlan();notify(state.doneDays.includes(i)?'计划已打卡，做得好！':'已撤销打卡')}))}
   function selectPlanMonth(month){state.selectedMonth=Math.max(1,Math.min(12,month));state.doneDays=[];state.plan=monthWeekPlan(state.selectedMonth);save();renderPlan()}
   function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+  /* v0.2.0 question bank / 52-week path / diagnostic (@Sam) */
+  function rawToBand(skillName, raw) {
+    const n = Math.max(0, Math.min(40, Number(raw) || 0));
+    const listening = [[39,9],[37,8.5],[35,8],[32,7.5],[30,7],[26,6.5],[23,6],[18,5.5],[16,5],[13,4.5],[10,4],[6,3.5],[4,3],[0,2.5]];
+    const reading = [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],[15,5],[13,4.5],[10,4],[6,3.5],[4,3],[0,2.5]];
+    const table = skillName === 'listening' ? listening : reading;
+    return table.find(([min]) => n >= min)[1];
+  }
+  function answerText(q) { return Array.isArray(q.answer) ? q.answer.join(' / ') : String(q.answer ?? '—'); }
+  function normalizeAnswer(v) { return String(v ?? '').toLowerCase().replace(/[£$]/g, '').replace(/\s+/g, ' ').trim().replace(/^the /, ''); }
+  function isCorrectAnswer(q, given) {
+    if (Array.isArray(q.answer)) {
+      const got = (Array.isArray(given) ? given : [given]).map(normalizeAnswer).sort();
+      const want = q.answer.map(normalizeAnswer).sort();
+      return got.length === want.length && got.every((v, i) => v === want[i]);
+    }
+    const options = [q.answer, ...(q.accept || [])];
+    return options.some((a) => normalizeAnswer(a) === normalizeAnswer(given));
+  }
+  function latestAttemptByQuestion() {
+    const map = new Map();
+    for (const a of attempts) if (a.questionId && !map.has(a.questionId)) map.set(a.questionId, a);
+    return map;
+  }
+  function questionStatus(q, latest) {
+    if (q.skill === 'writing') return writingDrafts[q.key] ? 'done' : 'todo';
+    const wrong = reviewQueue.some((r) => r.id === q.id && !r.mastered);
+    if (wrong) return 'wrong';
+    const a = (latest || latestAttemptByQuestion()).get(q.id);
+    if (!a) return 'todo';
+    return a.total && a.correct >= a.total ? 'correct' : 'done';
+  }
+  function bankCounts() {
+    return {
+      listening: bankListeningQuestions.length,
+      reading: bankReadingQuestions.length,
+      writing: bankWritingItems.length,
+      speaking: QUESTIONS.speaking.length,
+      foundation: QUESTIONS.foundation.length,
+      total: BANK_CATALOG.length
+    };
+  }
+  function estimatedBand() {
+    const d = pathState.diagnostic;
+    if (d && [d.listeningBand, d.readingBand, d.writingBand, d.speakingBand].every((v) => Number.isFinite(Number(v)))) {
+      return calculateOverall([d.listeningBand, d.readingBand, d.writingBand, d.speakingBand]).rounded;
+    }
+    const latest = latestAttemptByQuestion();
+    const rawFor = (list) => {
+      const bySet = {};
+      for (const q of list) {
+        const a = latest.get(q.id);
+        if (!a) continue;
+        bySet[q.set] = bySet[q.set] || { done: 0, correct: 0 };
+        bySet[q.set].done += 1;
+        if (a.correct >= a.total && a.total) bySet[q.set].correct += 1;
+      }
+      const best = Object.values(bySet).sort((a, b) => b.done - a.done)[0];
+      return best && best.done >= 20 ? Math.round(best.correct / best.done * 40) : null;
+    };
+    const lRaw = rawFor(bankListeningQuestions), rRaw = rawFor(bankReadingQuestions);
+    if (lRaw === null || rRaw === null) return null;
+    const writingBand = d && Number.isFinite(Number(d.writingBand)) ? Number(d.writingBand) : 6.5;
+    const speakingBand = d && Number.isFinite(Number(d.speakingBand)) ? Number(d.speakingBand) : 6.5;
+    return calculateOverall([rawToBand('listening', lRaw), rawToBand('reading', rRaw), writingBand, speakingBand]).rounded;
+  }
+  function renderYearOverview() {
+    const mount = $('#year-overview'); if (!mount) return;
+    const counts = bankCounts();
+    const total = attempts.reduce((n, a) => n + (a.total || 0), 0);
+    const correct = attempts.reduce((n, a) => n + (a.correct || 0), 0);
+    const accuracy = total ? Math.round(correct / total * 100) : null;
+    const band = estimatedBand();
+    const week = (BANK_PATH.weeks || [])[pathState.currentWeek - 1];
+    mount.innerHTML = `<div class="panel-heading"><div><span class="eyebrow">52-WEEK BAND 7.5 SYSTEM</span><h3>一年冲刺总览</h3></div><button class="text-button" data-go-bank>进入 52 周题库 →</button></div>
+      <div class="year-overview-grid">
+        <article><span>当前周</span><strong>W${pathState.currentWeek} / 52</strong><small>${esc(week ? week.phase : '')}</small></article>
+        <article><span>完整题库</span><strong>${counts.total.toLocaleString()} 项</strong><small>听 ${counts.listening} · 读 ${counts.reading} · 写 ${counts.writing} · 说 ${counts.speaking} · 基础 ${counts.foundation}</small></article>
+        <article><span>累计作答</span><strong>${total} 题</strong><small>正确率 ${accuracy === null ? '暂无' : accuracy + '%'}</small></article>
+        <article><span>预计 Band</span><strong>${band === null ? '待诊断' : band.toFixed(1)}</strong><small>${band === null ? '完成入站诊断后估算' : `距离 7.5 还差 ${Math.max(0, 7.5 - band).toFixed(1)}`}</small></article>
+      </div><p class="muted">${esc(BANK_PATH.disclaimer || '')}</p>`;
+    const btn = mount.querySelector('[data-go-bank]');
+    if (btn) btn.addEventListener('click', () => showPage('bank'));
+  }
+  function renderDiagnostic() {
+    const mount = $('#diagnostic-panel'); if (!mount) return;
+    const d = pathState.diagnostic || {};
+    mount.innerHTML = `<div class="panel-heading"><div><span class="eyebrow">ENTRY DIAGNOSTIC</span><h3>入站诊断 · 决定起始阶段</h3></div><span class="focus-badge">听/读原始分 + 写/说自评</span></div>
+      <p class="muted">先做一套听力与阅读（各 40 题），填原始分；写作/口语填自评 Band（口语可参考本站语法评价）。系统换算预计 Overall 并建议起始周。</p>
+      <div class="diagnostic-grid">
+        <label>听力原始分 /40<input id="diag-listening" type="number" min="0" max="40" value="${esc(d.listeningRaw ?? '')}"></label>
+        <label>阅读原始分 /40<input id="diag-reading" type="number" min="0" max="40" value="${esc(d.readingRaw ?? '')}"></label>
+        <label>写作自评 Band<input id="diag-writing" type="number" min="0" max="9" step="0.5" value="${esc(d.writingBand ?? '')}"></label>
+        <label>口语自评 Band<input id="diag-speaking" type="number" min="0" max="9" step="0.5" value="${esc(d.speakingBand ?? '')}"></label>
+        <label>口语语法分 /100（选填）<input id="diag-grammar" type="number" min="0" max="100" value="${esc(d.grammarScore ?? '')}"></label>
+      </div>
+      <div class="bank-actions"><button class="button button-dark" id="diag-save" type="button">保存诊断并定起始周</button><span id="diag-result" role="status">${d.overall ? `预计 Overall ${Number(d.overall).toFixed(1)} · 建议从 W${d.startWeek} 开始 · 距离 7.5 还差 ${Math.max(0, 7.5 - d.overall).toFixed(1)}` : '尚未诊断'}</span></div>`;
+    const save = $('#diag-save');
+    if (save) save.addEventListener('click', () => {
+      const listeningRaw = Number($('#diag-listening').value), readingRaw = Number($('#diag-reading').value);
+      const writingBand = Number($('#diag-writing').value), speakingBand = Number($('#diag-speaking').value);
+      if (![listeningRaw, readingRaw].every((v) => v >= 0 && v <= 40) || ![writingBand, speakingBand].every((v) => v >= 0 && v <= 9)) { notify('请完整填写诊断分数'); return; }
+      const listeningBand = rawToBand('listening', listeningRaw), readingBand = rawToBand('reading', readingRaw);
+      const overall = calculateOverall([listeningBand, readingBand, writingBand, speakingBand]).rounded;
+      const startWeek = overall < 5 ? 1 : overall < 5.5 ? 5 : overall < 6 ? 14 : overall < 6.5 ? 27 : overall < 7 ? 40 : 46;
+      pathState.diagnostic = { listeningRaw, readingRaw, listeningBand, readingBand, writingBand, speakingBand, grammarScore: Number($('#diag-grammar').value) || null, overall, startWeek, at: new Date().toISOString() };
+      pathState.currentWeek = startWeek;
+      persist(); renderDiagnostic(); renderPath(); renderYearOverview();
+      notify(`诊断完成：预计 Overall ${overall.toFixed(1)}，建议从 W${startWeek} 开始`);
+    });
+  }
+  function renderPath() {
+    const mount = $('#path-panel'); if (!mount) return;
+    const weeks = BANK_PATH.weeks || [];
+    const week = weeks[pathState.currentWeek - 1] || weeks[0];
+    if (!week) { mount.innerHTML = '<p class="empty-state">52 周路径加载中。</p>'; return; }
+    const doneCount = Object.keys(pathState.doneTasks || {}).length;
+    mount.innerHTML = `<div class="panel-heading"><div><span class="eyebrow">52-WEEK PATH</span><h3>52 周成长路径</h3></div><label>当前周<select id="path-week-select">${weeks.map((w) => `<option value="${w.week}"${w.week === week.week ? ' selected' : ''}>W${w.week} · ${esc(w.phase)}</option>`).join('')}</select></label></div>
+      <div class="phase-grid">${(BANK_PATH.phases || []).map((p) => `<article class="${week.phase === p.name ? 'current' : ''}"><strong>W${p.weeks[0]}–${p.weeks[1]} ${esc(p.name)}</strong><p>${esc(p.focus)}</p><small>${esc(p.band)}</small></article>`).join('')}</div>
+      <p><b>${esc(week.title)}</b> · 本周约 ${week.weeklyMinutes} 分钟 · 已打卡 ${doneCount}/312 天</p>
+      <p class="muted">${esc(week.goal)}</p>
+      ${week.milestone ? `<p class="milestone-note">★ ${esc(week.milestone)}</p>` : ''}
+      <p class="muted">${esc(week.rescue)}</p>
+      <div class="path-days">${week.days.map((day) => `<article class="path-day ${pathState.doneTasks[day.id] ? 'done' : ''}">
+        <label><input type="checkbox" data-path-done="${esc(day.id)}" ${pathState.doneTasks[day.id] ? 'checked' : ''}> Day ${day.day} · ${esc(day.title)}</label>
+        <small>${day.minutes} 分钟 · ${day.refs.length} 项任务</small>
+        <p>${esc(day.detail)}</p>
+        <div class="path-refs">${day.refs.slice(0, 6).map((id) => `<button type="button" class="text-button" data-bank-open="${esc(id)}">${esc(id)}</button>`).join('')}${day.refs.length > 6 ? `<span>等 ${day.refs.length} 项</span>` : ''}</div>
+      </article>`).join('')}</div>`;
+    const select = $('#path-week-select');
+    if (select) select.addEventListener('change', () => { pathState.currentWeek = Number(select.value) || 1; persist(); renderPath(); renderYearOverview(); });
+    $$('[data-path-done]', mount).forEach((box) => box.addEventListener('change', () => {
+      if (box.checked) pathState.doneTasks[box.dataset.pathDone] = true; else delete pathState.doneTasks[box.dataset.pathDone];
+      persist(); renderPath();
+    }));
+    $$('[data-bank-open]', mount).forEach((btn) => btn.addEventListener('click', () => openBankQuestion(btn.dataset.bankOpen)));
+  }
+  function populateBankFilters() {
+    const fill = (id, values) => {
+      const el = $(id); if (!el || el.dataset.filled) return;
+      const current = el.value;
+      el.innerHTML = '<option value="all">全部</option>' + [...new Set(values.filter(Boolean))].sort().map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      el.value = Array.from(el.options || []).some((o) => o.value === current) ? current : 'all';
+      el.dataset.filled = '1';
+    };
+    fill('#bank-set', BANK_CATALOG.map((q) => q.set ? `Set ${q.set}` : q.skill === 'writing' ? q.group : ''));
+    fill('#bank-group', BANK_CATALOG.map((q) => q.group));
+    fill('#bank-type', BANK_CATALOG.map((q) => q.type));
+    fill('#bank-difficulty', BANK_CATALOG.map((q) => q.difficulty));
+  }
+  function masteryHTML() {
+    const groups = {};
+    for (const a of attempts) {
+      if (!a.total) continue;
+      for (const key of [a.questionType, a.topic]) {
+        if (!key) continue;
+        groups[key] = groups[key] || { done: 0, correct: 0 };
+        groups[key].done += a.total; groups[key].correct += a.correct;
+      }
+    }
+    const weak = Object.entries(groups).filter(([, v]) => v.done >= 3)
+      .map(([name, v]) => ({ name, ...v, accuracy: Math.round(v.correct / v.done * 100) }))
+      .sort((a, b) => a.accuracy - b.accuracy).slice(0, 5);
+    if (!weak.length) return '<p class="muted">掌握度：完成至少 3 道同题型/话题题后，这里会给出薄弱项推荐。</p>';
+    return `<h4>薄弱项推荐（按题型/话题掌握度）</h4><div class="mastery-grid">${weak.map((w) => `<article><strong>${esc(w.name)}</strong><span>${w.accuracy}% · ${w.correct}/${w.done}</span><small>建议优先练该题型/话题，并重做到期错题。</small></article>`).join('')}</div>`;
+  }
+  function renderBank() {
+    populateBankFilters();
+    const counts = bankCounts();
+    const totalEl = $('#bank-total'); if (totalEl) totalEl.textContent = `共 ${counts.total.toLocaleString()} 项`;
+    const summary = $('#bank-summary');
+    if (summary) summary.innerHTML = [['听力', counts.listening], ['阅读', counts.reading], ['写作', counts.writing], ['口语', counts.speaking], ['基础训练', counts.foundation]]
+      .map(([name, n]) => `<article><span>${name}</span><strong>${n.toLocaleString()}</strong></article>`).join('');
+    const mastery = $('#mastery-panel'); if (mastery) mastery.innerHTML = masteryHTML();
+    const skillFilter = $('#bank-skill')?.value || 'all';
+    const setFilter = $('#bank-set')?.value || 'all';
+    const groupFilter = $('#bank-group')?.value || 'all';
+    const typeFilter = $('#bank-type')?.value || 'all';
+    const difficultyFilter = $('#bank-difficulty')?.value || 'all';
+    const topicFilter = ($('#bank-topic')?.value || '').trim().toLowerCase();
+    const weekFilter = Number($('#bank-week')?.value || 0);
+    const statusFilter = $('#bank-status')?.value || 'all';
+    const query = ($('#bank-query')?.value || '').trim().toLowerCase();
+    const latest = latestAttemptByQuestion();
+    const filtered = BANK_CATALOG.filter((q) => {
+      if (skillFilter !== 'all' && q.skill !== skillFilter) return false;
+      if (setFilter !== 'all' && (q.set ? `Set ${q.set}` : q.group) !== setFilter) return false;
+      if (groupFilter !== 'all' && q.group !== groupFilter) return false;
+      if (typeFilter !== 'all' && q.type !== typeFilter) return false;
+      if (difficultyFilter !== 'all' && q.difficulty !== difficultyFilter) return false;
+      if (topicFilter && !String(q.topic || '').toLowerCase().includes(topicFilter)) return false;
+      if (weekFilter && Number(q.week) !== weekFilter) return false;
+      if (statusFilter !== 'all' && questionStatus(q, latest) !== statusFilter) return false;
+      if (query && !`${q.id} ${q.title || ''} ${q.topic || ''} ${q.question || ''}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+    const resultCount = $('#bank-result-count');
+    if (resultCount) resultCount.textContent = `筛选结果 ${filtered.length.toLocaleString()} 项${filtered.length > 120 ? '（先显示前 120 项）' : ''}`;
+    const list = $('#bank-list'); if (!list) return;
+    const statusName = { todo: '未做', done: '已做', correct: '答对', wrong: '错题' };
+    list.innerHTML = filtered.slice(0, 120).map((q) => {
+      const status = questionStatus(q, latest);
+      return `<article class="bank-item"><div><b>${esc(q.id)} · ${esc(q.title || q.question || '')}</b>
+        <p>${esc(SKILLS[q.skill]?.name || q.skill)} · ${esc(q.set ? `Set ${q.set} · ` : '')}${esc(q.group || '')} · ${esc(q.type || '')} · ${esc(q.difficulty || '')} · ${esc(q.topic || '')}${q.week ? ` · 建议 W${q.week}` : ''}</p></div>
+        <span class="bank-status status-${status}">${statusName[status]}</span>
+        <button type="button" class="button button-outline" data-bank-open="${esc(q.id)}">进入题目</button></article>`;
+    }).join('') || '<p class="empty-state">没有符合筛选条件的题目。</p>';
+    $$('[data-bank-open]', list).forEach((btn) => btn.addEventListener('click', () => openBankQuestion(btn.dataset.bankOpen)));
+  }
+  function openBankQuestion(id) {
+    const q = BANK_BY_ID.get(id);
+    if (!q) { notify(`题库中找不到 ${id}`); return; }
+    if (q.skill === 'writing') {
+      skill = 'writing';
+      writingTrack = q.key === 'general1' ? 'general' : 'academic';
+      writingView = q.key;
+    } else if (q.skill === 'listening' || q.skill === 'reading') {
+      skill = q.skill;
+      if (skill === 'listening') listenView = 'quick';
+      const bankList = skill === 'listening' ? bankListeningQuestions : bankReadingQuestions;
+      indexes[skill] = LEGACY_COUNTS[skill] + bankList.findIndex((x) => x.id === id);
+      if (!pathState.setSession || pathState.setSession.skill !== skill || pathState.setSession.set !== q.set) {
+        pathState.setSession = { skill, set: q.set, results: {}, startedAt: new Date().toISOString() };
+      }
+    } else {
+      skill = q.skill;
+      indexes[skill] = QUESTIONS[skill].findIndex((x) => x.id === id);
+    }
+    $$('.skill-tab').forEach((x) => x.classList.toggle('selected', x.dataset.skill === skill));
+    persist(); showPage('practice'); renderQuestion();
+  }
+  function startSet(skillName) {
+    const setValue = $('#bank-set')?.value || '';
+    const set = Number(String(setValue).replace(/\D/g, '')) || 1;
+    const first = (skillName === 'listening' ? bankListeningQuestions : bankReadingQuestions).find((q) => q.set === set && q.number === 1);
+    if (!first) { notify('该套题暂不可用'); return; }
+    pathState.setSession = { skill: skillName, set, results: {}, startedAt: new Date().toISOString() };
+    persist(); openBankQuestion(first.id);
+    notify(`已开始${skillName === 'listening' ? '听力' : '阅读'} Set ${set} 完整套题（40 题）`);
+  }
+  function setSummaryText(skillName, set, results) {
+    const values = Object.values(results || {});
+    const correct = values.filter(Boolean).length;
+    const band = rawToBand(skillName, correct);
+    return `本套汇总：${skillName === 'listening' ? '听力' : '阅读'} Set ${set} 已答 ${values.length}/40，答对 ${correct}/40，正确率 ${values.length ? Math.round(correct / values.length * 100) : 0}%，原始分 ${correct} 对应 Band 约 ${band.toFixed(1)}。`;
+  }
+  function nextQuestion() {
+    const q = QUESTIONS[skill][indexes[skill] % QUESTIONS[skill].length];
+    if (skill === 'writing') {
+      const defs = writingDefinitions();
+      const current = currentKeyForView();
+      writingView = defs[(defs.indexOf(current) + 1) % defs.length];
+      persist(); renderQuestion(); return;
+    }
+    if ((skill === 'listening' || skill === 'reading') && q && q.set && q.number) {
+      if (q.number >= 40) {
+        const results = pathState.setSession?.results || {};
+        $('#feedback').innerHTML = `<b>${esc(setSummaryText(skill, q.set, results))}</b><br><span class="next-hint">可回 52 周题库开始下一套，或重做错题队列。</span>`;
+        $('#feedback').className = 'feedback good';
+        notify(setSummaryText(skill, q.set, results));
+        return;
+      }
+      const bankList = skill === 'listening' ? bankListeningQuestions : bankReadingQuestions;
+      const next = bankList.find((x) => x.set === q.set && x.number === q.number + 1);
+      if (next) { openBankQuestion(next.id); return; }
+    }
+    const last = indexes[skill] % QUESTIONS[skill].length === QUESTIONS[skill].length - 1;
+    indexes[skill] = (indexes[skill] + 1) % QUESTIONS[skill].length;
+    persist(); renderQuestion();
+    if (last) notify('本组题目做完啦，已回到第一题，可再练一轮');
+  }
 
   /* v0.1.7 audio: reliable TTS unlock + recording-first speaking (@Sam) */
   let ttsRate=Number(localStorage.getItem('ielts-tts-rate-v1'))||0.9;
@@ -496,19 +793,19 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
   function markCambridgeDirty(){const result=$('#listen-result');if(result)result.textContent='答案或来源已更改，请重新核对。';saveCambridgeInputs()}
   function checkListeningKey(){const key=$('#cambridge-key').value.trim().split(/[,;\n]+/).map(answer=>answer.trim()).filter(Boolean);const section=$('#cambridge-section').value;const start=section==='full'?1:(Number(section)-1)*10+1;const count=section==='full'?40:10;if(key.length!==count){notify(`请按题号输入 ${count} 个答案`);return}let correct=0,attempted=0;const comparisons=[];for(let i=0;i<count;i++){const number=start+i;const input=$(`[data-listen-answer="${number}"]`);const given=(input?.value||'').trim().toLowerCase().replace(/\s+/g,' ');const expected=key[i].trim().toLowerCase().replace(/\s+/g,' ');if(given)attempted++;if(given&&given===expected)correct++;comparisons.push(`${number}:${given||'—'}/${expected}`)}const result=`已作答 ${attempted}/${count}；匹配 ${correct}/${count}。仅为你输入的答案 key 比较，原书/题目与音频未校验，也不据此估算 band。`;$('#listen-result').textContent=result;saveCambridgeInputs();cambridgeState.result=result;cambridgeState.review=comparisons;persist();for(let i=0;i<count;i++){const number=start+i;const given=($(`[data-listen-answer="${number}"]`)?.value||'').trim();const expected=key[i].trim();if(given.toLowerCase().replace(/\s+/g,' ')!==expected.toLowerCase().replace(/\s+/g,' '))recordMissed({title:`Cambridge ${cambridgeState.book||''} ${cambridgeState.test||''} 第 ${number} 题`.trim(),explain:'对照原书答案 key 复核定位与拼写。',answer:expected},'Cambridge 答题卡核对错误。',{skill:'listening',id:`cambridge-${cambridgeState.book||''}-${cambridgeState.test||''}-${number}`,myAnswer:given,correctAnswer:expected,redo:{skill:'listening',listenView:'cambridge'}})}recordAttempt('listening','cambridge',`Cambridge 答题卡 ${cambridgeState.book||''} ${cambridgeState.test||''}`.trim(),correct,count);}
   let listenCountdown=null,listenSeconds=1800;function startListeningTimer(){startPracticeTimer('cambridge','Cambridge 伴练');if(listenCountdown)clearInterval(listenCountdown);listenSeconds=1800;const display=$('#listen-timer-display'),button=$('#listen-timer-start');button.disabled=true;const tick=()=>{const m=Math.floor(listenSeconds/60),sec=listenSeconds%60;display.textContent=`剩余时间 ${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')} · 按原书音频完成练习。`;if(listenSeconds<=0){clearInterval(listenCountdown);listenCountdown=null;button.disabled=false;display.textContent='计时结束。若做纸笔练习，可根据考务说明另行安排誊写时间。';return}listenSeconds--};tick();listenCountdown=setInterval(tick,1000)}function resetListeningTimer(){if(listenCountdown)clearInterval(listenCountdown);listenCountdown=null;listenSeconds=1800;const display=$('#listen-timer-display'),button=$('#listen-timer-start');if(display)display.textContent='完整听力练习建议约 30 分钟；播放原书配套音频并自行控制进度。';if(button)button.disabled=false}
-  function writingDefinitions(){return writingTrack==='general'?['general1','task2','task2Discussion','task2Advantages','task2Problem']:['academic1','academicBar','academicPie','academicProcess','academicMap','task2','task2Discussion','task2Advantages','task2Problem']}
-  function renderWritingMode(){if(writingTimer){clearInterval(writingTimer);writingTimer=null}const panel=$('#writing-tools'),defs=writingDefinitions(),current=WRITING_TASKS[currentKeyForView()]||WRITING_TASKS.task2;const saved=writingDrafts;panel.hidden=false;{const qm=$('#question-meta');if(qm)qm.textContent=(writingView==='full'?'Writing Task 1+2 · 完整模拟':(current.meta||current.title))+' · 剑桥雅思风格原创练习，非真题';}panel.innerHTML=`<div class="writing-workbench"><div class="writing-workbench-head"><div><span class="eyebrow">IELTS WRITING WORKBENCH</span><h4>计时写作 · 草稿本</h4></div><label>考试类型<select id="writing-track"><option value="academic">Academic</option><option value="general">General Training</option></select></label></div><div class="writing-mode-tabs"><button type="button" data-writing-view="task1">Task 1</button><button type="button" data-writing-view="task2">Task 2</button><button type="button" data-writing-view="full">完整 60 分钟</button></div><div class="writing-task-picker" id="writing-task-picker">${defs.map(key=>`<button type="button" class="${writingView===key?'active':''}" data-writing-task="${key}">${WRITING_TASKS[key].label}</button>`).join('')}</div><div class="writing-guidance"><b>${writingView==='full'?'完整写作模拟：60 分钟':current.title+` · 建议 ${current.minutes} 分钟`}</b><p>${writingView==='full'?'按 Academic：Task 1 建议约 20 分钟，Task 2 建议约 40 分钟。Task 2 对 Writing 成绩权重更高；两个任务都要完成。':`最低字数参考：${current.minWords} 词。计时与字数是练习工具，不自动打分。`}</p><div class="writing-prompt" id="writing-prompt"></div></div><div class="writing-timer-bar"><span id="writing-timer-display">${writingView==='full'?'60:00':`${String(current.minutes).padStart(2,'0')}:00`} · 尚未开始</span><button type="button" class="button button-dark" id="writing-start">开始计时</button><button type="button" class="button button-outline" id="writing-stop">暂停</button><button type="button" class="text-button" id="writing-reset">重置</button></div>${writingView==='full'?['academic1','task2'].map(key=>renderWritingEditor(key,saved)).join(''):renderWritingEditor(currentKeyForView(),saved)}<div class="writing-selfcheck" id="writing-selfcheck"></div><p class="writing-feedback-limit">这里只做字数统计、草稿本地保存和自检提醒；不提供 AI 批改或官方 band 分数。建议依据 <a href="https://ielts.org/cdn/Guides/ielts-writing-band-descriptors.pdf" target="_blank" rel="noopener noreferrer">官方 Writing Band Descriptors</a> 或请老师/有经验的导师反馈。优先用自有 Cambridge IELTS 书中试题，本项目示例任务均为原创，不复制版权题目或答案。</p><div class="writing-save-row"><span id="writing-save-status" role="status">草稿自动保存到当前浏览器</span><button type="button" class="button button-outline" id="writing-export">导出草稿 .txt</button></div></div>`;
-    $('#writing-track').value=writingTrack;$('#writing-track').addEventListener('change',event=>{writingTrack=event.target.value;writingView='task1';persist();renderQuestion()});$$('[data-writing-view]').forEach(button=>button.addEventListener('click',()=>{const v=button.dataset.writingView;if(v==='task1'){writingView=writingTrack==='general'?'general1':'academic1'}else if(v==='task2')writingView='task2';else writingView='full';persist();renderQuestion()}));$$('[data-writing-task]').forEach(button=>button.addEventListener('click',()=>{writingView=button.dataset.writingTask;persist();renderQuestion()}));$('#writing-prompt').textContent=writingView==='full'?`Task 1\n${WRITING_TASKS.academic1.prompt}\n\nTask 2\n${WRITING_TASKS.task2.prompt}`:current.prompt;wireWritingEditors();wireWritingTimer(writingView==='full'?60:(current.minutes));renderWritingChecks(writingView==='full'?['academic1','task2']:[currentKeyForView()]);$('#writing-export').addEventListener('click',exportWritingDrafts)}
+  function writingDefinitions(){const keys=Object.keys(WRITING_TASKS);const taskOf=key=>WRITING_TASKS[key].task||(key.startsWith('task2')?2:1);return keys.filter(key=>taskOf(key)===2||(writingTrack==='general'?key==='general1':key!=='general1'))}
+  function renderWritingMode(){if(writingTimer){clearInterval(writingTimer);writingTimer=null}const panel=$('#writing-tools'),defs=writingDefinitions(),current=WRITING_TASKS[currentKeyForView()]||WRITING_TASKS.task2;const saved=writingDrafts;panel.hidden=false;{const qm=$('#question-meta');if(qm)qm.textContent=(writingView==='full'?'Writing Task 1+2 · 完整模拟':(current.meta||current.title))+' · 剑桥雅思风格原创练习，非真题';}panel.innerHTML=`<div class="writing-workbench"><div class="writing-workbench-head"><div><span class="eyebrow">IELTS WRITING WORKBENCH</span><h4>计时写作 · 草稿本</h4></div><label>考试类型<select id="writing-track"><option value="academic">Academic</option><option value="general">General Training</option></select></label></div><div class="writing-mode-tabs"><button type="button" data-writing-view="task1">Task 1</button><button type="button" data-writing-view="task2">Task 2</button><button type="button" data-writing-view="full">完整 60 分钟</button></div><div class="writing-task-picker" id="writing-task-picker">${defs.filter(key=>['academic1','academicBar','academicPie','academicProcess','academicMap','general1','task2','task2Discussion','task2Advantages','task2Problem'].includes(key)).map(key=>`<button type="button" class="${writingView===key?'active':''}" data-writing-task="${key}">${WRITING_TASKS[key].label}</button>`).join('')}</div><label class="writing-task-select-label">全部写作任务（104）<select id="writing-task-select">${defs.map(key=>`<option value="${key}">${esc(WRITING_TASKS[key].id||key)} · ${esc(WRITING_TASKS[key].label||WRITING_TASKS[key].title||key)}</option>`).join('')}</select></label><div class="writing-guidance"><b>${writingView==='full'?'完整写作模拟：60 分钟':(current.key==='general1'?'General Training Task 1':current.title)+` · 建议 ${current.minutes} 分钟`}</b><p>${writingView==='full'?'按 Academic：Task 1 建议约 20 分钟，Task 2 建议约 40 分钟。Task 2 对 Writing 成绩权重更高；两个任务都要完成。':`最低字数参考：${current.minWords} 词。计时与字数是练习工具，不自动打分。`}</p><div class="writing-prompt" id="writing-prompt"></div></div><div class="writing-timer-bar"><span id="writing-timer-display">${writingView==='full'?'60:00':`${String(current.minutes).padStart(2,'0')}:00`} · 尚未开始</span><button type="button" class="button button-dark" id="writing-start">开始计时</button><button type="button" class="button button-outline" id="writing-stop">暂停</button><button type="button" class="text-button" id="writing-reset">重置</button></div>${writingView==='full'?['academic1','task2'].map(key=>renderWritingEditor(key,saved)).join(''):renderWritingEditor(currentKeyForView(),saved)}<div class="writing-selfcheck" id="writing-selfcheck"></div><p class="writing-feedback-limit">这里只做字数统计、草稿本地保存和自检提醒；不提供 AI 批改或官方 band 分数。建议依据 <a href="https://ielts.org/cdn/Guides/ielts-writing-band-descriptors.pdf" target="_blank" rel="noopener noreferrer">官方 Writing Band Descriptors</a> 或请老师/有经验的导师反馈。优先用自有 Cambridge IELTS 书中试题，本项目示例任务均为原创，不复制版权题目或答案。</p><div class="writing-save-row"><span id="writing-save-status" role="status">草稿自动保存到当前浏览器</span><button type="button" class="button button-outline" id="writing-export">导出草稿 .txt</button></div></div>`;
+    $('#writing-track').value=writingTrack;$('#writing-track').addEventListener('change',event=>{writingTrack=event.target.value;writingView='task1';persist();renderQuestion()});$$('[data-writing-view]').forEach(button=>button.addEventListener('click',()=>{const v=button.dataset.writingView;if(v==='task1'){writingView=writingTrack==='general'?'general1':'academic1'}else if(v==='task2')writingView='task2';else writingView='full';persist();renderQuestion()}));$$('[data-writing-task]').forEach(button=>button.addEventListener('click',()=>{writingView=button.dataset.writingTask;persist();renderQuestion()}));{const sel=$('#writing-task-select');if(sel){sel.value=currentKeyForView();sel.addEventListener('change',()=>{writingView=sel.value;persist();renderQuestion()});}}$('#writing-prompt').textContent=writingView==='full'?`Task 1\n${WRITING_TASKS.academic1.prompt}\n\nTask 2\n${WRITING_TASKS.task2.prompt}`:`${current.prompt}\n\n提纲：${[].concat(current.outline||[]).join(' → ')}\n关键表达：${[].concat(current.expressions||[]).join('；')}\n评分要点：${current.scoring?Object.entries(current.scoring).map(([k,v])=>`${k} ${v}`).join('；'):[].concat(current.scoringPoints||[]).join('；')}`;wireWritingEditors();wireWritingTimer(writingView==='full'?60:(current.minutes));renderWritingChecks(writingView==='full'?['academic1','task2']:[currentKeyForView()]);$('#writing-export').addEventListener('click',exportWritingDrafts)}
   function currentKeyForView(){if(writingView==='task1')return writingTrack==='general'?'general1':'academic1';return WRITING_TASKS[writingView]?writingView:'task2'}
-  function renderWritingEditor(key,saved){const task=WRITING_TASKS[key];const text=saved[key]||'';const words=(text.match(/\b[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*\b/gu)||[]).length;return `<section class="writing-editor-block"><label for="essay-${key}"><b>${task.title}</b><span id="word-count-${key}">${words}/${task.minWords} 词</span></label><textarea id="essay-${key}" data-writing-draft="${key}" rows="12" placeholder="在此写作；草稿会自动保存在本浏览器…">${esc(text)}</textarea><p class="writing-word-hint">${words>=task.minWords?'已达到最低字数参考。':`还差 ${task.minWords-words} 词达到最低字数参考。`} 写作请使用完整段落，避免 bullet points。</p></section>`}
+  function renderWritingEditor(key,saved){const task=WRITING_TASKS[key];const text=saved[key]||'';const words=(text.match(/\b[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*\b/gu)||[]).length;return `<section class="writing-editor-block"><label for="essay-${key}"><b>${key==='general1'?'General Training Task 1':task.title}</b><span id="word-count-${key}">${words}/${task.minWords} 词</span></label><textarea id="essay-${key}" data-writing-draft="${key}" rows="12" placeholder="在此写作；草稿会自动保存在本浏览器…">${esc(text)}</textarea><p class="writing-word-hint">${words>=task.minWords?'已达到最低字数参考。':`还差 ${task.minWords-words} 词达到最低字数参考。`} 写作请使用完整段落，避免 bullet points。</p></section>`}
   function wireWritingEditors(){$$('[data-writing-draft]').forEach(textarea=>textarea.addEventListener('input',()=>{const key=textarea.dataset.writingDraft;writingDrafts[key]=textarea.value;persist();const count=(textarea.value.match(/\b[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*\b/gu)||[]).length;const minimum=WRITING_TASKS[key].minWords;const badge=$(`#word-count-${key}`);if(badge)badge.textContent=`${count}/${minimum} 词`;const hint=textarea.parentElement.querySelector('.writing-word-hint');if(hint)hint.textContent=count>=minimum?'已达到最低字数参考。':'还差 '+(minimum-count)+' 词达到最低字数参考。';$('#writing-save-status').textContent='已自动保存 · '+new Date().toLocaleTimeString('zh-CN');}));}
-  function renderWritingChecks(keys){const container=$('#writing-selfcheck');container.innerHTML='<p class="approach"><b>解题思路：</b>先审题圈关键词与任务要求，再列提纲（立场/趋势→理由→例子），写完按下面清单自检：回应题目、连贯衔接、词汇与句式多样、语法准确。</p>'+keys.map(key=>`<fieldset><legend>${WRITING_TASKS[key].title} · 自检（不计分）</legend>${WRITING_TASKS[key].checks.map((item,i)=>`<label><input type="checkbox" data-writing-check="${key}-${i}"> ${item}</label>`).join('')}</fieldset>`).join('')}
+  function renderWritingChecks(keys){const container=$('#writing-selfcheck');container.innerHTML='<p class="approach"><b>解题思路：</b>先审题圈关键词与任务要求，再列提纲（立场/趋势→理由→例子），写完按下面清单自检：回应题目、连贯衔接、词汇与句式多样、语法准确。</p>'+keys.map(key=>`<fieldset><legend>${WRITING_TASKS[key].title} · 自检（不计分）</legend>${(WRITING_TASKS[key].checks||[]).map((item,i)=>`<label><input type="checkbox" data-writing-check="${key}-${i}"> ${item}</label>`).join('')}</fieldset>`).join('')}
   function wireWritingTimer(minutes){if(writingTimer)clearInterval(writingTimer);let remaining=minutes*60;const display=$('#writing-timer-display');const start=$('#writing-start'),stop=$('#writing-stop'),reset=$('#writing-reset');const update=()=>{display.textContent=`${String(Math.floor(remaining/60)).padStart(2,'0')}:${String(remaining%60).padStart(2,'0')} · ${remaining===0?'时间到':'计时中'}`;if(remaining===0){clearInterval(writingTimer);writingTimer=null;start.disabled=false;notify('写作练习时间到；请保存或检查草稿。')}};const pause=()=>{if(writingTimer){clearInterval(writingTimer);writingTimer=null;start.disabled=false;display.textContent=`${String(Math.floor(remaining/60)).padStart(2,'0')}:${String(remaining%60).padStart(2,'0')} · 已暂停`}};start.disabled=false;display.textContent=`${String(minutes).padStart(2,'0')}:00 · 尚未开始`;start.addEventListener('click',()=>{if(writingTimer)return;startPracticeTimer('writing',writingView);start.disabled=true;display.textContent='计时中…';writingTimer=setInterval(()=>{remaining=Math.max(0,remaining-1);update()},1000)});stop.addEventListener('click',pause);reset.addEventListener('click',()=>{pause();remaining=minutes*60;display.textContent=`${String(minutes).padStart(2,'0')}:00 · 已重置`;start.disabled=false})}
   function exportWritingDrafts(){const saved=writingDrafts;const text=Object.entries(saved).map(([key,value])=>`## ${WRITING_TASKS[key]?.title||key}\n${value}`).join('\n\n');const blob=new Blob([text],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ielts-writing-drafts.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('写作草稿已导出')}
-  function renderQuestion(){startPracticeTimer(skill==='listening'?listenView:skill,QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length].title);if(skill!=='writing'&&writingTimer){clearInterval(writingTimer);writingTimer=null}if(skill!=='listening'&&listenCountdown){clearInterval(listenCountdown);listenCountdown=null}const list=QUESTIONS[skill],q=list[indexes[skill]%list.length];answered=false;stopTTS(true);cleanupSpeech();{const nx=$('#next-question');if(nx){nx.textContent='下一道 →';nx.classList.remove('next-ready');}}$('#practice-kicker').textContent=`${skill.toUpperCase()} · PRACTICE`;$('#question-count').textContent=`练习 ${indexes[skill]%list.length+1} / ${list.length}`;$('#question-title').textContent=q.title;{const qm=$('#question-meta');if(qm)qm.textContent=(q.meta||'')+' · 剑桥雅思风格原创练习，非真题';}const tools=$('#audio-tools');tools.innerHTML='';const writingTools=$('#writing-tools');writingTools.hidden=true;writingTools.innerHTML='';$('#check-answer').hidden=false;$('#next-question').hidden=false;const speakingTools=$('#speaking-tools');speakingTools.innerHTML='';speakingTools.hidden=true;if(skill==='speaking'){ $('#question-content').textContent=q.text;speakingTools.hidden=false;speakingTools.innerHTML='<div class="speech-controls"><button class="button button-dark" id="speech-start" type="button">● 开始录音</button><button class="button button-outline" id="speech-stop" type="button" disabled>停止并回放</button><span class="speech-timer" id="speech-timer">00:00</span><span class="speech-status" id="speech-status" role="status">点「开始录音」后允许麦克风权限；录音只在本机回放，不上传、不落库。</span></div><audio id="speech-playback" class="speech-playback" controls hidden></audio><div class="speech-transcribe-row"><button class="button button-outline" id="speech-transcribe" type="button">本地 AI 转写（Whisper）</button><span class="speech-status" id="speech-transcribe-status" role="status">录音后点此在本机转写并评价语法；首次需下载模型约 40MB，录音不上传。</span></div><p class="speech-privacy">优先录音+回放自听；浏览器支持语音识别时同步转写（iPhone Safari 可能不支持识别），也可用本地 AI 转写（端侧 Whisper，模型只在点击后加载）。录音不上传、默认不保存，刷新即消失。</p><label class="field-label" for="speech-transcript">识别转写（可编辑，也可直接粘贴文字）</label><textarea id="speech-transcript" rows="5" placeholder="录音时识别文本会显示在这里（若支持）；也可粘贴自己的回答获取提示。"></textarea><div class="speech-feedback" id="speech-feedback" aria-live="polite"></div>';$('#speech-start').addEventListener('click',()=>startSpeechPractice());$('#speech-stop').addEventListener('click',()=>stopSpeechPractice());$('#speech-transcribe').addEventListener('click',()=>transcribeLocally());$('#speech-transcript').addEventListener('input',()=>{const feedback=analyseSpeaking($('#speech-transcript').value);$('#speech-feedback').innerHTML=feedback.html});$('#speech-feedback').addEventListener('click',event=>{if(event.target&&event.target.id==='speech-save-review'){const r=analyseSpeaking($('#speech-transcript').value);addReview({id:`speech-${Date.now()}`,title:'口语 · 语法评价复盘',questionTitle:q.title,skill:'speaking',note:`语法分 ${r.grammarScore}/100，${r.corrections.length} 处纠错：${r.corrections.map(c=>c.category).join('、')||'无'}`,reason:`语法分 ${r.grammarScore}/100，Band 参考 ${r.band.toFixed(1)}–${Math.min(8,r.band+0.5).toFixed(1)}`,myAnswer:$('#speech-transcript').value.slice(0,300),correctAnswer:r.correctedText.slice(0,300)});recordAttempt('speaking','grammar-review',q.title,r.corrections.length?0:1,1);}})}else if(skill==='listening'){if(listenView==='cambridge'){renderListeningCompanion()}else if(listenView==='types'){renderListeningTypes()}else{tools.innerHTML=`<div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick" selected>应用内原创快速练习</option><option value="types">原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><span class="audio-note">剑桥雅思风格原创练习，非真题 · 语音合成朗读原创脚本</span></div>${ttsControlsHTML()}`;$('#listen-mode-select').value='quick';$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});wireTTS(()=>q.audio,q.text.replace(/^听力脚本（先尝试作答，再展开核对）\n/,''));}}else if(skill==='writing'){renderWritingMode()}else $('#question-content').textContent=q.text;$('#feedback').className='feedback';$('#feedback').textContent='';const area=$('#answer-area');if(skill==='writing'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true}else if(q.choices){area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><div class="choice-list">${q.choices.map(choice=>`<label class="choice"><input type="radio" name="answer" value="${esc(choice)}"><span>${esc(choice)}</span></label>`).join('')}</div>`}else if(q.type!=='speaking')area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><textarea class="short-answer" id="free-response" rows="4" placeholder="在这里写下你的想法…"></textarea>`;if(skill==='listening'&&listenView==='cambridge'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true}else $('#check-answer').textContent=q.answer?'检查答案 →':'查看自检提示 →';if(skill==='writing'||(skill==='listening'&&listenView==='cambridge'))$('#question-content').textContent='';if(skill==='speaking'){$('#feedback').innerHTML=`<b>自检思路：</b>${esc(q.approach||q.explain)}`;$('#feedback').className='feedback';}}
+  function renderQuestion(){startPracticeTimer(skill==='listening'?listenView:skill,QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length].title);if(skill!=='writing'&&writingTimer){clearInterval(writingTimer);writingTimer=null}if(skill!=='listening'&&listenCountdown){clearInterval(listenCountdown);listenCountdown=null}const list=QUESTIONS[skill],q=list[indexes[skill]%list.length];answered=false;stopTTS(true);cleanupSpeech();{const nx=$('#next-question');if(nx){nx.textContent='下一道 →';nx.classList.remove('next-ready');}}$('#practice-kicker').textContent=`${skill.toUpperCase()} · PRACTICE`;$('#question-count').textContent=(q.set&&q.number)?`${skill==='listening'?'听力':'阅读'} Set ${q.set} · 第 ${q.number}/40 题`:`练习 ${indexes[skill]%list.length+1} / ${list.length}`;$('#question-title').textContent=q.title;{const qm=$('#question-meta');if(qm)qm.textContent=[q.id,q.meta,q.topic,q.difficulty,q.week?`建议 W${q.week}`:''].filter(Boolean).join(' · ')+' · 剑桥雅思风格原创练习，非真题';}const tools=$('#audio-tools');tools.innerHTML='';const writingTools=$('#writing-tools');writingTools.hidden=true;writingTools.innerHTML='';$('#check-answer').hidden=false;$('#next-question').hidden=false;const speakingTools=$('#speaking-tools');speakingTools.innerHTML='';speakingTools.hidden=true;if(skill==='speaking'){ $('#question-content').textContent=q.text;speakingTools.hidden=false;speakingTools.innerHTML='<div class="speech-controls"><button class="button button-dark" id="speech-start" type="button">● 开始录音</button><button class="button button-outline" id="speech-stop" type="button" disabled>停止并回放</button><span class="speech-timer" id="speech-timer">00:00</span><span class="speech-status" id="speech-status" role="status">点「开始录音」后允许麦克风权限；录音只在本机回放，不上传、不落库。</span></div><audio id="speech-playback" class="speech-playback" controls hidden></audio><div class="speech-transcribe-row"><button class="button button-outline" id="speech-transcribe" type="button">本地 AI 转写（Whisper）</button><span class="speech-status" id="speech-transcribe-status" role="status">录音后点此在本机转写并评价语法；首次需下载模型约 40MB，录音不上传。</span></div><p class="speech-privacy">优先录音+回放自听；浏览器支持语音识别时同步转写（iPhone Safari 可能不支持识别），也可用本地 AI 转写（端侧 Whisper，模型只在点击后加载）。录音不上传、默认不保存，刷新即消失。</p><label class="field-label" for="speech-transcript">识别转写（可编辑，也可直接粘贴文字）</label><textarea id="speech-transcript" rows="5" placeholder="录音时识别文本会显示在这里（若支持）；也可粘贴自己的回答获取提示。"></textarea><div class="speech-feedback" id="speech-feedback" aria-live="polite"></div>';$('#speech-start').addEventListener('click',()=>startSpeechPractice());$('#speech-stop').addEventListener('click',()=>stopSpeechPractice());$('#speech-transcribe').addEventListener('click',()=>transcribeLocally());$('#speech-transcript').addEventListener('input',()=>{const feedback=analyseSpeaking($('#speech-transcript').value);$('#speech-feedback').innerHTML=feedback.html});$('#speech-feedback').addEventListener('click',event=>{if(event.target&&event.target.id==='speech-save-review'){const r=analyseSpeaking($('#speech-transcript').value);addReview({id:`speech-${Date.now()}`,title:'口语 · 语法评价复盘',questionTitle:q.title,skill:'speaking',note:`语法分 ${r.grammarScore}/100，${r.corrections.length} 处纠错：${r.corrections.map(c=>c.category).join('、')||'无'}`,reason:`语法分 ${r.grammarScore}/100，Band 参考 ${r.band.toFixed(1)}–${Math.min(8,r.band+0.5).toFixed(1)}`,myAnswer:$('#speech-transcript').value.slice(0,300),correctAnswer:r.correctedText.slice(0,300)});recordAttempt('speaking','grammar-review',q.title,r.corrections.length?0:1,1);}})}else if(skill==='listening'){if(listenView==='cambridge'){renderListeningCompanion()}else if(listenView==='types'){renderListeningTypes()}else{tools.innerHTML=`<div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick" selected>应用内原创快速练习</option><option value="types">原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><span class="audio-note">剑桥雅思风格原创练习，非真题 · 语音合成朗读原创脚本</span></div>${ttsControlsHTML()}`;$('#listen-mode-select').value='quick';$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});wireTTS(()=>q.audio||q.script||'',(q.text||'').replace(/^听力脚本（先尝试作答，再展开核对）\n/,''));}}else if(skill==='writing'){renderWritingMode()}else $('#question-content').textContent=q.text;$('#feedback').className='feedback';$('#feedback').textContent='';const area=$('#answer-area');if(skill==='writing'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=false;$('#next-question').textContent='下一写作任务 →'}else if(q.choices){area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><div class="choice-list">${q.choices.map(choice=>`<label class="choice"><input type="${q.multiple?'checkbox':'radio'}" name="answer" value="${esc(choice)}"><span>${esc(choice)}</span></label>`).join('')}</div>`}else if(q.type!=='speaking')area.innerHTML=`<div class="question-prompt">${esc(q.question)}</div><textarea class="short-answer" id="free-response" rows="4" placeholder="在这里写下你的想法…"></textarea>`;if(skill==='listening'&&listenView==='cambridge'){area.innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true}else $('#check-answer').textContent=q.answer?'检查答案 →':'查看自检提示 →';if(skill==='writing'||(skill==='listening'&&listenView==='cambridge'))$('#question-content').textContent='';if(skill==='speaking'){$('#feedback').innerHTML=`<b>自检思路：</b>${esc(q.approach||q.explain)}${q.framework?`<br><b>答题框架：</b>${esc([].concat(q.framework).join(' → '))}`:''}${q.band75?`<br><b>Band 7.5 要点：</b>${esc([].concat(q.band75).join('；'))}`:''}${q.vocabulary?`<br><b>可用词汇/连接：</b>${esc([].concat(q.vocabulary).join('、'))}`:''}`;$('#feedback').className='feedback';}}
   function markNextReady(){const next=$('#next-question');if(next&&!next.hidden){next.textContent='下一道 →';next.classList.add('next-ready');}}
-  function feedbackHTML(good,q,given){return `<b>${good?'✓ 答对了':'✗ 答错了'}</b> · 正确答案：<b>${esc(q.answer)}</b>${given&&!good?` · 你的答案：${esc(given)}`:''}<br><span class="approach"><b>解题思路：</b>${esc(q.approach||'先定位题干关键词，再回原文/录音找对应证据，排除干扰项。')}</span><br>${esc(q.explain)}<br><span class="next-hint">做完啦，点下方「下一道 →」继续。</span>`;}
-  function checkAnswer(){const q=QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length];const fb=$('#feedback');if(answered){fb.innerHTML=`<b>参考判断：</b>正确答案 <b>${esc(q.answer||'—')}</b><br><span class="approach"><b>解题思路：</b>${esc(q.approach||q.explain)}</span><br>${esc(q.explain)}`;fb.className='feedback good';markNextReady();return}if(q.answer){const selected=$('input[name="answer"]:checked');const free=$('#free-response');const given=selected?selected.value:(free?free.value.trim():'');if(!given){notify(q.choices?'先选择一个答案':'先填写你的答案');return}const norm=v=>String(v).toLowerCase().replace(/[£$\s]/g,'').replace(/^the/,'');const good=norm(given)===norm(q.answer);fb.innerHTML=feedbackHTML(good,q,given);fb.className=`feedback ${good?'good':'try'}`;recordAttempt(skill,'practice',q.title,good?1:0,1);if(!good)recordMissed(q,'答错；按解题思路重新定位证据。',{myAnswer:given,correctAnswer:q.answer})}else{const value=$('#free-response')?$('#free-response').value.trim():'';if(skill!=='speaking'&&value.length<10){notify('先写几句想法，再查看自检思路');return}fb.innerHTML=`<b>自检思路：</b>${esc(q.approach||q.explain)}<br>${esc(q.explain)}<br><span class="next-hint">点下方「下一道 →」继续。</span>`;fb.className='feedback good';recordAttempt(skill,'practice',q.title,0,0)}answered=true;$('#check-answer').textContent='再看解题思路 ↻';markNextReady()}
+  function feedbackHTML(good,q,given){const evidence=q.evidence?`<br><b>脚本证据：</b>${esc(q.evidence)}`:q.locator?`<br><b>定位：</b>${esc(q.locator.paragraph||'')} ${esc(q.locator.quote||'')}`:'';const summary=(q.set&&q.number===40&&pathState.setSession)?`<br><b>${esc(setSummaryText(skill,q.set,pathState.setSession.results))}</b>`:'';return `<b>${good?'✓ 答对了':'✗ 答错了'}</b> · 正确答案：<b>${esc(answerText(q))}</b>${given&&!good?` · 你的答案：${esc(Array.isArray(given)?given.join(' / '):given)}`:''}<br><span class="approach"><b>解题思路：</b>${esc(q.approach||'先定位题干关键词，再回原文/录音找对应证据，排除干扰项。')}</span><br>${esc(q.explain)}${evidence}${summary}<br><span class="next-hint">做完啦，点下方「下一道 →」继续。</span>`;}
+  function checkAnswer(){const q=QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length];const fb=$('#feedback');if(answered){fb.innerHTML=`<b>参考判断：</b>正确答案 <b>${esc(answerText(q))}</b><br><span class="approach"><b>解题思路：</b>${esc(q.approach||q.explain)}</span><br>${esc(q.explain)}`;fb.className='feedback good';markNextReady();return}if(q.answer!==null&&q.answer!==undefined&&q.answer!==''){const checked=$$('input[name="answer"]:checked');const free=$('#free-response');const given=q.multiple?checked.map(x=>x.value):(checked[0]?checked[0].value:(free?free.value.trim():''));if(!given||(Array.isArray(given)&&!given.length)){notify(q.choices?'先选择一个答案':'先填写你的答案');return}const good=isCorrectAnswer(q,given);if(q.set&&q.number){if(!pathState.setSession||pathState.setSession.skill!==skill||pathState.setSession.set!==q.set)pathState.setSession={skill,set:q.set,results:{},startedAt:new Date().toISOString()};pathState.setSession.results[q.id]=good;}fb.innerHTML=feedbackHTML(good,q,given);fb.className=`feedback ${good?'good':'try'}`;recordAttempt(skill,q.set?'set':'practice',q.title,good?1:0,1,q);if(!good)recordMissed(q,'答错；按解题思路重新定位证据。',{myAnswer:Array.isArray(given)?given.join(' / '):given,correctAnswer:answerText(q),redo:{skill,index:indexes[skill],listenView,listenType}})}else{const value=$('#free-response')?$('#free-response').value.trim():'';if(skill!=='speaking'&&value.length<10){notify('先写几句想法，再查看自检思路');return}fb.innerHTML=`<b>自检思路：</b>${esc(q.approach||q.explain)}<br>${esc(q.explain)}<br><span class="next-hint">点下方「下一道 →」继续。</span>`;fb.className='feedback good';recordAttempt(skill,'practice',q.title,0,0,q)}answered=true;$('#check-answer').textContent='再看解题思路 ↻';markNextReady()}
 
   let activeRecognition=null;
   /* v0.1.7 speaking: local grammar engine + optional on-device Whisper (@Sam) */
@@ -834,11 +1131,13 @@ You recently moved to a new neighbourhood and want to join a local sports club. 
       if(!confirm('导入将覆盖当前全部本地状态（计划、记录、错题、词卡、草稿、答题卡）。确定恢复？'))return;
       applyUnified(restored); persist();
       $$('.skill-tab').forEach(x=>x.classList.toggle('selected',x.dataset.skill===skill));
-      renderHome();renderPlan();renderQuestion();renderProgress();renderStorageStatus();renderReminders();
+      renderHome();renderPlan();renderQuestion();renderProgress();renderDiagnostic();renderPath();renderBank();renderStorageStatus();renderReminders();
       notify('备份已恢复并落库');
     }catch(error){ notify(error.message||'导入失败，未修改现有数据。'); }
   }
-  $$('.nav-item').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));$$('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));$$('[data-practice-skill]').forEach(b=>b.addEventListener('click',()=>{skill=b.dataset.practiceSkill;$$('.skill-tab').forEach(x=>x.classList.toggle('selected',x.dataset.skill===skill));persist();showPage('practice');renderQuestion()}));$$('.skill-tab').forEach(b=>b.addEventListener('click',()=>{$$('.skill-tab').forEach(x=>x.classList.toggle('selected',x===b));skill=b.dataset.skill;persist();renderQuestion()}));$('#check-answer').addEventListener('click',checkAnswer);$('#next-question').addEventListener('click',()=>{const last=indexes[skill]%QUESTIONS[skill].length===QUESTIONS[skill].length-1;indexes[skill]=(indexes[skill]+1)%QUESTIONS[skill].length;persist();renderQuestion();if(last)notify('本组题目做完啦，已回到第一题，可再练一轮');});$('#save-session').addEventListener('click',saveSession);$('#export-data').addEventListener('click',exportData);const importInput=$('#import-data-file');if(importInput)importInput.addEventListener('change',()=>{importDataFile(importInput.files&&importInput.files[0]);importInput.value=''});['filter-skill','filter-query','filter-from','filter-to'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',()=>renderProgress())});$('#reset-plan').addEventListener('click',()=>{if(confirm('将年度计划重置到第 1 月？练习记录不会受影响。')){state.selectedMonth=1;state.plan=monthWeekPlan(1);state.doneDays=[];save();renderPlan();notify('已回到第 1 月计划')}});const monthSelect=$('#plan-month-select');if(monthSelect)monthSelect.addEventListener('change',()=>selectPlanMonth(Number(monthSelect.value)));$$('[data-band]').forEach(el=>el.addEventListener('change',updateBandPlanner));updateBandPlanner();const roadmap=$('#year-roadmap');if(roadmap)roadmap.addEventListener('click',event=>{const button=event.target.closest('[data-select-month]');if(button)selectPlanMonth(Number(button.dataset.selectMonth))});$('#clear-history').addEventListener('click',()=>{if(!state.sessions.length)return notify('目前没有可清空的记录');if(confirm('确定清空所有练习记录吗？此操作无法撤销。')){state.sessions=[];save();renderHome();renderProgress();notify('练习记录已清空')}});
+  $$('.nav-item').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));$$('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));$$('[data-practice-skill]').forEach(b=>b.addEventListener('click',()=>{skill=b.dataset.practiceSkill;$$('.skill-tab').forEach(x=>x.classList.toggle('selected',x.dataset.skill===skill));persist();showPage('practice');renderQuestion()}));$$('.skill-tab').forEach(b=>b.addEventListener('click',()=>{$$('.skill-tab').forEach(x=>x.classList.toggle('selected',x===b));skill=b.dataset.skill;persist();renderQuestion()}));$('#check-answer').addEventListener('click',checkAnswer);$('#next-question').addEventListener('click',nextQuestion);$('#save-session').addEventListener('click',saveSession);$('#export-data').addEventListener('click',exportData);const importInput=$('#import-data-file');if(importInput)importInput.addEventListener('change',()=>{importDataFile(importInput.files&&importInput.files[0]);importInput.value=''});['filter-skill','filter-query','filter-from','filter-to'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',()=>renderProgress())});$('#reset-plan').addEventListener('click',()=>{if(confirm('将年度计划重置到第 1 月？练习记录不会受影响。')){state.selectedMonth=1;state.plan=monthWeekPlan(1);state.doneDays=[];save();renderPlan();notify('已回到第 1 月计划')}});const monthSelect=$('#plan-month-select');if(monthSelect)monthSelect.addEventListener('change',()=>selectPlanMonth(Number(monthSelect.value)));$$('[data-band]').forEach(el=>el.addEventListener('change',updateBandPlanner));updateBandPlanner();const roadmap=$('#year-roadmap');if(roadmap)roadmap.addEventListener('click',event=>{const button=event.target.closest('[data-select-month]');if(button)selectPlanMonth(Number(button.dataset.selectMonth))});$('#clear-history').addEventListener('click',()=>{if(!state.sessions.length)return notify('目前没有可清空的记录');if(confirm('确定清空所有练习记录吗？此操作无法撤销。')){state.sessions=[];save();renderHome();renderProgress();notify('练习记录已清空')}});
+  ['bank-skill','bank-set','bank-group','bank-type','bank-difficulty','bank-topic','bank-week','bank-status','bank-query'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',renderBank);if(el)el.addEventListener('change',renderBank);});
+  {const a=$('#start-listening-set');if(a)a.addEventListener('click',()=>startSet('listening'));const b=$('#start-reading-set');if(b)b.addEventListener('click',()=>startSet('reading'));}
   let deferredInstallPrompt=null;
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const button=$('#install-app');if(button)button.hidden=false});
   window.addEventListener('appinstalled',()=>{const button=$('#install-app');if(button)button.hidden=true;notify('应用已安装')});

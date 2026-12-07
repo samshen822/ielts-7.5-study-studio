@@ -1,5 +1,5 @@
 'use strict';
-/* v0.1.8 storage tests (@Sam): IndexedDB primary store, localStorage cache /
+/* v0.2.0 storage tests (@Sam): IndexedDB primary store, localStorage cache /
  * fallback, legacy migration, backup integrity, stats and filters. */
 const assert = require('node:assert');
 const S = require('../storage.js');
@@ -67,7 +67,7 @@ async function main() {
     position: { skill: 'listening', indexes: { listening: 2 }, listenView: 'cambridge', listenType: 'notes' }
   });
   const backup = S.makeBackup(state, '2026-12-06T12:00:00.000Z');
-  assert.strictEqual(backup.version, '0.1.8');
+  assert.strictEqual(backup.version, '0.2.0');
   assert.strictEqual(backup.author, '@Sam');
   assert.strictEqual(backup.selectedMonth, 12); // legacy mirror readable by old tooling
   const restored = S.parseBackup(JSON.stringify(backup));
@@ -154,7 +154,7 @@ async function main() {
   console.log('PASS IndexedDB 不可用时降级 localStorage');
 
 
-  // v0.1.8: timing fields, wrong-answer intervals, reminders, IDB timeout
+  // v0.2.0: timing fields, wrong-answer intervals, reminders, IDB timeout
   const timed = S.normalizeState({ sessions: [{ skill: 'reading', minutes: 2, startedAt: '2026-12-06T10:00:00.000Z', endedAt: '2026-12-06T10:01:30.000Z' }],
     attempts: [{ skill: 'reading', correct: 0, total: 1, startedAt: '2026-12-06T10:00:00.000Z', endedAt: '2026-12-06T10:00:45.000Z', durationSec: 45 }] });
   assert.strictEqual(timed.sessions[0].durationSec, 90);
@@ -187,7 +187,11 @@ async function main() {
   const hung = await hanging.load();
   assert.strictEqual(hung.source, 'localstorage-fallback');
   assert.strictEqual(hanging.mode, 'localstorage');
-  console.log('PASS v0.1.8 计时字段/错题间隔复习/提醒规则/IndexedDB 超时降级');
+  assert.deepStrictEqual(S.REVIEW_INTERVALS,[1,3,7,14,30]);
+  const pathState=S.normalizeState({path:{currentWeek:99,doneTasks:{'W01-D1':true,'W01-D2':false},diagnostic:{overall:7.5},setSession:{skill:'listening',set:1,results:{}}},attempts:[{skill:'foundation',correct:1,total:1,questionId:'F-VOC-001',questionType:'词汇',topic:'education',set:0,group:'vocabulary'}],position:{skill:'foundation',indexes:{foundation:12},listenType:'map'}});
+  assert.strictEqual(pathState.path.currentWeek,52);assert.deepStrictEqual(pathState.path.doneTasks,{'W01-D1':true});
+  assert.strictEqual(pathState.attempts[0].questionId,'F-VOC-001');assert.strictEqual(pathState.position.indexes.foundation,12);assert.strictEqual(pathState.position.listenType,'map');
+  console.log('PASS v0.2.0 计时字段/错题间隔复习/提醒规则/IndexedDB 超时降级/52周路径状态');
 
   console.log('\nSTORAGE PASS');
 }

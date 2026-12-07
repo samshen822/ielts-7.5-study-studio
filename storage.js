@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.1.8 — local persistence layer (author: @Sam).
+ * IELTS 7.5 Study Studio v0.2.0 — local persistence layer (author: @Sam).
  * IndexedDB is the primary store; localStorage is a synchronous cache /
  * fallback and the migration source for pre-v0.1 data. No network access.
  * Product ideas (overview stats, record filters, heatmap/trend, wrong-answer
@@ -8,7 +8,7 @@
  * no code, question sources, word lists or assets were copied from it.
  */
 (function (global) {
-  const APP_VERSION = '0.1.8';
+  const APP_VERSION = '0.2.0';
   const SCHEMA_VERSION = 1;
   const DB_NAME = 'ielts-7.5-study-studio';
   const DB_VERSION = 1;
@@ -23,7 +23,7 @@
     writingDrafts: 'ielts-writing-drafts-v1',
     writingTrack: 'ielts-writing-track-v1'
   };
-  const SKILLS = ['reading', 'listening', 'writing', 'speaking'];
+  const SKILLS = ['reading', 'listening', 'writing', 'speaking', 'foundation'];
 
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const arr = (v) => (Array.isArray(v) ? v : []);
@@ -42,7 +42,8 @@
       vocabDeck: [],
       cambridge: { book: '', test: '', section: 'full', answers: Array(40).fill(''), key: '', result: '', review: [] },
       writing: { track: 'academic', view: 'task2', drafts: {} },
-      position: { skill: 'reading', indexes: { reading: 0, listening: 0, writing: 0, speaking: 0 }, listenView: 'quick', listenType: 'choice' },
+      position: { skill: 'reading', indexes: { reading: 0, listening: 0, writing: 0, speaking: 0, foundation: 0 }, listenView: 'quick', listenType: 'choice' },
+      path: { currentWeek: 1, doneTasks: {}, diagnostic: null, setSession: null },
       goals: { weeklyMinutes: 300, targetBand: 7.5 },
       reminders: { enabled: true, dailyTime: '20:00', wrongDue: true, streak: true, weeklyGoal: true, notifications: false, lastNotified: {} },
       meta: { createdAt: at, updatedAt: at, lastSavedAt: null, migratedFrom: null }
@@ -64,7 +65,9 @@
       total,
       startedAt: str(a.startedAt) || null,
       endedAt: str(a.endedAt) || str(a.at) || null,
-      durationSec: Math.max(0, Math.round(num(a.durationSec, 0)))
+      durationSec: Math.max(0, Math.round(num(a.durationSec, 0))),
+      questionId: str(a.questionId), questionType: str(a.questionType), topic: str(a.topic),
+      set: Math.max(0, Math.round(num(a.set, 0))), group: str(a.group)
     };
   }
 
@@ -80,7 +83,7 @@
       date: str(x.date) || (endedAt || startedAt || '').slice(0, 10), skill: SKILLS.includes(x.skill) ? x.skill : 'reading',
       minutes, durationSec, startedAt, endedAt, question: str(x.question), note: str(x.note), kind: str(x.kind, 'practice') };
   }
-  const REVIEW_INTERVALS = [1, 3, 7, 14];
+  const REVIEW_INTERVALS = [1, 3, 7, 14, 30];
   function normalizeReview(r, now) {
     if (!isObj(r)) return null;
     const at = now ? new Date(now) : new Date();
@@ -91,7 +94,7 @@
     const mastered = r.mastered === true || r.status === 'mastered';
     const reviewed = mastered || r.reviewed === true || r.status === 'reviewed';
     let next = str(r.nextReviewAt) || null;
-    if (!next && !mastered) next = new Date(new Date(last).getTime() + REVIEW_INTERVALS[Math.min(level, 3)] * 86400000).toISOString();
+    if (!next && !mastered) next = new Date(new Date(last).getTime() + REVIEW_INTERVALS[Math.min(level, REVIEW_INTERVALS.length - 1)] * 86400000).toISOString();
     return { ...r, id: str(r.id) || `r-${first}-${Math.random().toString(36).slice(2, 7)}`,
       title: str(r.title, '未命名错题'), note: str(r.note), reason: str(r.reason) || str(r.note),
       skill: SKILLS.includes(r.skill) ? r.skill : null, questionTitle: str(r.questionTitle) || str(r.title),
@@ -135,7 +138,7 @@
     if (!item) return sortReview(list);
     if (action === 'mastered') { item.mastered = true; item.reviewed = true; item.status = 'mastered'; item.nextReviewAt = null; }
     else if (action === 'reopen') { item.mastered = false; item.reviewed = false; item.status = 'pending'; item.reviewLevel = 0; item.nextReviewAt = at.toISOString(); }
-    else { // reviewed: advance 1 -> 3 -> 7 -> 14 days, then mastered
+    else { // reviewed: advance 1 -> 3 -> 7 -> 14 -> 30 days, then mastered
       if (item.reviewLevel >= REVIEW_INTERVALS.length - 1) { item.mastered = true; item.reviewed = true; item.status = 'mastered'; item.nextReviewAt = null; }
       else { item.reviewLevel += 1; item.reviewed = true; item.status = 'reviewed'; item.nextReviewAt = new Date(at.getTime() + REVIEW_INTERVALS[item.reviewLevel] * 86400000).toISOString(); }
     }
@@ -223,7 +226,14 @@
       skill: SKILLS.includes(pos.skill) ? pos.skill : 'reading',
       indexes: Object.fromEntries(SKILLS.map((k) => [k, Math.max(0, Math.round(num(indexes[k], 0)))])),
       listenView: ['quick', 'types', 'cambridge'].includes(pos.listenView) ? pos.listenView : 'quick',
-      listenType: ['choice', 'matching', 'notes'].includes(pos.listenType) ? pos.listenType : 'choice'
+      listenType: ['choice','matching','notes','form','map','flow','summary'].includes(pos.listenType) ? pos.listenType : 'choice'
+    };
+    const pathRaw = isObj(src.path) ? src.path : {};
+    base.path = {
+      currentWeek: Math.min(52, Math.max(1, Math.round(num(pathRaw.currentWeek, 1)) || 1)),
+      doneTasks: isObj(pathRaw.doneTasks) ? Object.fromEntries(Object.entries(pathRaw.doneTasks).filter(([, v]) => v === true)) : {},
+      diagnostic: isObj(pathRaw.diagnostic) ? pathRaw.diagnostic : null,
+      setSession: isObj(pathRaw.setSession) ? pathRaw.setSession : null
     };
     const goals = isObj(src.goals) ? src.goals : {};
     base.goals = {
@@ -298,7 +308,8 @@
       sessions: s.sessions.length, attempts: s.attempts.length,
       reviewQueue: s.reviewQueue.length, vocabDeck: s.vocabDeck.length,
       writingDrafts: Object.keys(s.writing.drafts).length,
-      cambridgeAnswers: s.cambridge.answers.filter(Boolean).length
+      cambridgeAnswers: s.cambridge.answers.filter(Boolean).length,
+      pathDoneTasks: Object.keys(s.path.doneTasks).length
     };
   }
 

@@ -52,12 +52,26 @@ async function run() {
   await page.goto(baseURL,{waitUntil:'domcontentloaded'});
   await waitStorageReady(page);
   await waitVisible(page,'#page-home','首页首次加载且无空白页面');
-  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.1.8')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.1.8 且数据库状态不卡住');
+  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.2.0')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.2.0 且数据库状态不卡住');
   await waitVisible(page,'#home-due-wrong','首页突出到期错题数');
   await waitUntil(page,async()=>await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
   await waitText(page,'#band-score-result','Overall 7.5','显示默认 Overall 分数演算');
   await waitText(page,'#cambridge-structure','剑桥雅思结构对照','首页含剑桥雅思结构对照');await waitText(page,'#cambridge-structure','非真题','结构对照标注原创非真题');
 
+  await page.getByRole('button',{name:/52周题库/}).first().click();
+  await waitVisible(page,'#page-bank','52周题库页面可打开');
+  await waitText(page,'#bank-total','2,832','完整题库总量2832项');
+  await waitText(page,'#path-panel','52 周成长路径','52周路径渲染');
+  await page.locator('#diag-listening').fill('32');await page.locator('#diag-reading').fill('33');await page.locator('#diag-writing').fill('7');await page.locator('#diag-speaking').fill('7');await page.locator('#diag-save').click();
+  await waitText(page,'#diag-result','预计 Overall 7.5','入站诊断换算Band并估算Overall');
+  await page.locator('#bank-skill').selectOption('listening');
+  await waitText(page,'#bank-result-count','480','题库筛选听力480题');
+  await page.locator('#start-listening-set').click();
+  await waitText(page,'#question-count','第 1/40 题','听力完整套题进度显示');
+  await page.locator('#next-question').click();
+  await waitText(page,'#question-count','第 2/40 题','套题下一道连续推进');
+  await page.getByRole('button',{name:/阅读 Reading/}).first().click();
+  await page.getByRole('button',{name:/学习总览|总览/}).first().click();
   await page.getByRole('button',{name:/开始今天的练习/}).first().click();
   await waitVisible(page,'#page-practice','首页主要行动按钮导航至练习中心');
   await waitText(page,'#question-title','城市绿地','默认阅读练习正确渲染');await waitText(page,'#question-meta','Passage 1','题目卡标注Passage与题型');await waitText(page,'#question-meta','非真题','题目卡标注原创非真题');
@@ -111,7 +125,7 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
-  check(backup.version==='0.1.8'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.1.8 完整备份含版本/作者/校验和/答题尝试');
+  check(backup.version==='0.2.0'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.2.0 完整备份含版本/作者/校验和/答题尝试');
   await waitText(page,'#page-progress [data-storage-status]','IndexedDB','页面显示 IndexedDB 落库状态与最后保存时间');
   await waitUntil(page,()=>page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
   await waitUntil(page,async()=>{const t=await text(page.locator('#analytics').first());return t.includes('总览统计')&&t.includes('练习热力图')&&t.includes('成就与目标')},'学习记录页含总览统计/热力图/成就目标');
