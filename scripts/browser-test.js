@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 /* Bank files are concatenated here to simulate app.js's lazy loader having
  * fetched them; index.html itself must NOT load them synchronously. */
-const app=['storage.js','bank-listening.js','bank-reading.js','bank-writing-speaking.js','bank-foundation.js','bank-path.js','app.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
+const app=['storage.js','core-loop.js','bank-listening.js','bank-reading.js','bank-writing-speaking.js','bank-foundation.js','bank-path.js','app.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
 const indexHtml=fs.readFileSync('index.html','utf8');
 const elements=new Map();
 class El {
@@ -129,6 +129,6 @@ assert(get('question-count').textContent.includes('第 2/40 题'),'套题下一�
 skills.find(x=>x.dataset.skill==='foundation').click();
 assert(get('question-meta').textContent.includes('基础训练'),'基础训练可进入练习');
 
-assert(app.includes('renderVocabPage')&&app.includes('vocab:vocabState')&&app.includes('IELTSVocabHost'),'v0.4.0 单词模块接入统一状态与懒加载');
-assert(!/<script src="bank-[^"]+"><\/script>/.test(indexHtml)&&indexHtml.indexOf('src="storage.js"')<indexHtml.indexOf('src="app.js"'),'首屏不含题库同步脚本且 storage 在 app 之前');
+assert(app.includes('renderVocabPage')&&app.includes('vocab:vocabState')&&app.includes('IELTSVocabHost'),'v0.5.0 单词模块接入统一状态与懒加载');
+assert(!/<script src="bank-[^"]+"><\/script>/.test(indexHtml)&&indexHtml.indexOf('src="storage.js"')<indexHtml.indexOf('src="core-loop.js"')&&indexHtml.indexOf('src="core-loop.js"')<indexHtml.indexOf('src="app.js"'),'首屏不含题库同步脚本且 storage 在 app 之前');
 assert(indexHtml.includes('viewport-fit=cover')&&indexHtml.includes('id="sw-update-banner"')&&indexHtml.includes('id="offline-pack"'),'移动端 viewport-fit 与 PWA 更新横幅/离线包入口存在');

@@ -90,7 +90,7 @@ const req = (path, extra = {}) => ({ method: 'GET', url: `https://example.test/$
   /* ---- install: shell + vocab shards precached, heavy/test files not ---- */
   await fire('install', {});
   const precached = added.map(([, u]) => u);
-  check(['./index.html', './styles.css', './vocab.css', './storage.js', './app.js',
+  check(['./index.html', './styles.css', './vocab.css', './storage.js', './core-loop.js', './app.js',
     './vocab-manifest.js', './vocab.js', './manifest.webmanifest']
     .every((u) => precached.includes(u)), '预缓存应用外壳与单词页资源');
   check([1, 2, 3, 4, 5, 6, 7, 8].every((n) => precached.includes(`./vocab-data-${n}.js`)),

@@ -73,7 +73,7 @@ async function main() {
   assert.strictEqual(migrated.writing.track, 'general');
   assert.strictEqual(migrated.writing.drafts.task2, 'draft text');
   assert.strictEqual(migrated.vocabDeck.length, 1); // old personal deck kept
-  assert.deepStrictEqual(migrated.vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 }, updatedAt: '' });
+  assert.deepStrictEqual(migrated.vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 }, updatedAt: '', seeds: [] });
   console.log('PASS 旧 localStorage 数据迁移为统一状态');
 
   // backup round-trip + integrity
@@ -83,8 +83,8 @@ async function main() {
     position: { skill: 'listening', indexes: { listening: 2 }, listenView: 'cambridge', listenType: 'notes' }
   });
   const backup = S.makeBackup(state, '2026-12-06T12:00:00.000Z');
-  assert.strictEqual(S.APP_VERSION, '0.4.0');
-  assert.strictEqual(backup.version, '0.4.0');
+  assert.strictEqual(S.APP_VERSION, '0.5.0');
+  assert.strictEqual(backup.version, '0.5.0');
   assert.strictEqual(backup.author, '@Sam');
   assert.strictEqual(backup.selectedMonth, 12); // legacy mirror readable by old tooling
   const restored = S.parseBackup(JSON.stringify(backup));
@@ -223,9 +223,9 @@ async function main() {
       streak: 6, lastStudyDate: '2026-12-06', settings: { newPerDay: 30 }
     }
   });
-  assert.deepStrictEqual(S.emptyState().vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 }, updatedAt: '' });
+  assert.deepStrictEqual(S.emptyState().vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 }, updatedAt: '', seeds: [] });
   const vocabBackup = S.makeBackup(vocabState, '2026-12-06T12:00:00.000Z');
-  assert.strictEqual(vocabBackup.version, '0.4.0');
+  assert.strictEqual(vocabBackup.version, '0.5.0');
   assert.strictEqual(vocabBackup.counts.vocabCards, 2);
   assert.strictEqual(vocabBackup.counts.vocabDailyDays, 1);
   assert.deepStrictEqual(vocabBackup.vocab, vocabState.vocab); // top-level mirror

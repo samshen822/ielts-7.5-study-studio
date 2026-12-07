@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.4.0 — vocabulary module (author: @Sam).
+ * IELTS 7.5 Study Studio v0.5.0 — vocabulary module (author: @Sam).
  *
  * Integration contract (main app):
  *   1. Load the manifest first:  window.IELTS_VOCAB_MANIFEST =
@@ -31,7 +31,8 @@
  *      persistence; write failures there are surfaced, not swallowed.
  *      Without a host, TTS uses the built-in speechSynthesis.
  *   4. window.IELTSVocab = { mount(root), render(), load(), remount(root?),
- *        reset(), getDueCount(), getReminderData() }
+ *        reset(), getDueCount(), getReminderData(), startTopic(topic, limit),
+ *        consumeSeeds() }
  *      load() returns a Promise resolving to the loaded word array (partial
  *      results resolve too; failures are shown in the UI with a retry).
  *      After the host replaces its state (backup import / clear), call
@@ -51,7 +52,9 @@
  *                   seen, correct} },
  *     daily: { 'YYYY-MM-DD': {new, review, correct, wrong} },
  *     streak, lastStudyDate ('YYYY-MM-DD'|null),
- *     settings: { newPerDay: 22 } }
+ *     settings: { newPerDay: 22 },
+ *     seeds: [{word, topic, sourceId, addedAt}] }  // v0.5.0 wrong-answer
+ *   seeds are consumed into due wrong-book cards once shards load.
  *   correct/wrong counters are per answered step (choice / spelling / cloze);
  *   daily.new / daily.review count cards completed (rated) that day.
  *   One interval口径 everywhere (LADDER 0/1/3/7/14/30/60 days): any wrong
@@ -167,7 +170,7 @@
   function emptyVocab() {
     return {
       cards: {}, daily: {}, streak: 0, lastStudyDate: null,
-      settings: { newPerDay: 22 }, updatedAt: null
+      settings: { newPerDay: 22 }, updatedAt: null, seeds: []
     };
   }
   function normalizeVocab(raw) {
@@ -206,6 +209,20 @@
     var per = Math.round(num(isObj(raw.settings) ? raw.settings.newPerDay : 22, 22));
     v.settings.newPerDay = Math.min(200, Math.max(1, per || 22));
     v.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : null;
+    var seedSeen = {};
+    arr(raw.seeds).forEach(function (entry) {
+      if (!isObj(entry) || v.seeds.length >= 200) return;
+      var word = str(entry.word).trim().toLowerCase().slice(0, 80);
+      if (!word || /[^a-z'\- ]/.test(word)) return;
+      var sourceId = str(entry.sourceId).slice(0, 80);
+      var key = word + '|' + sourceId;
+      if (seedSeen[key]) return;
+      seedSeen[key] = true;
+      v.seeds.push({
+        word: word, topic: str(entry.topic).slice(0, 40), sourceId: sourceId,
+        addedAt: typeof entry.addedAt === 'string' ? entry.addedAt : ''
+      });
+    });
     return v;
   }
   function readMirror() {
@@ -534,6 +551,7 @@
     return loadPromise;
   }
   function afterLoad() {
+    consumeSeeds();
     if (!rootEl) return;
     renderFilters();
     if (!autoStarted && words.length && !session) {
@@ -542,6 +560,84 @@
     }
     render();
     schedulePhraseRender();
+  }
+
+  /* ---------------- wrong-answer seeds & topic packs (v0.5.0) -------- */
+  // Seeds arrive from missed questions (app.js) before the lexicon is
+  // loaded, keyed by lemma. Once shards land, matched seeds become due
+  // wrong-book cards so they enter today's queue; unmatched seeds stay
+  // pending (visible in reminder data) instead of being silently dropped.
+  function consumeSeeds() {
+    var v = V();
+    if (!words.length || !arr(v.seeds).length) return { matched: 0, pending: arr(v.seeds).length };
+    var byLemma = {};
+    words.forEach(function (w) { byLemma[String(w.w || '').toLowerCase()] = w; });
+    var variants = function (word) {
+      var out = [word];
+      if (/ies$/.test(word)) out.push(word.slice(0, -3) + 'y');
+      if (/es$/.test(word)) out.push(word.slice(0, -2));
+      if (/s$/.test(word)) out.push(word.slice(0, -1));
+      if (/ing$/.test(word)) { out.push(word.slice(0, -3)); out.push(word.slice(0, -3) + 'e'); }
+      if (/ed$/.test(word)) { out.push(word.slice(0, -2)); out.push(word.slice(0, -1)); }
+      return out;
+    };
+    var matched = 0;
+    var pending = [];
+    v.seeds.forEach(function (seed) {
+      var word = null;
+      variants(seed.word).some(function (candidate) {
+        word = byLemma[candidate] || null;
+        return !!word;
+      });
+      if (!word) { pending.push(seed); return; }
+      matched++;
+      var card = ensureCard(word.id);
+      if (card.status !== 'mastered') {
+        card.status = 'learning';
+        card.hard = true;
+        card.wrong = Math.max(1, card.wrong);
+        card.interval = 0;
+        card.due = new Date().toISOString();
+      }
+    });
+    if (matched) {
+      v.seeds = pending;
+      save();
+    }
+    return { matched: matched, pending: pending.length };
+  }
+  // Topic word pack: due/wrong first, then unseen, then learning —
+  // the pack for the learner's weakest broad topic.
+  function topicPackIds(topic, limit) {
+    var cap = Math.min(60, Math.max(1, Math.round(num(limit, 22)) || 22));
+    var now = Date.now();
+    var rank = function (w) {
+      var c = cardOf(w.id);
+      if (isDue(w.id, now)) return 0;
+      if (isWrongCard(c)) return 1;
+      if (!isSeen(w.id)) return 2;
+      if (c && c.status !== 'mastered') return 3;
+      return 4;
+    };
+    return words.filter(function (w) { return w.topic === topic; })
+      .sort(function (a, b) {
+        return rank(a) - rank(b)
+          || num(a.week, 99) - num(b.week, 99)
+          || String(a.id).localeCompare(String(b.id));
+      })
+      .slice(0, cap).map(function (w) { return w.id; });
+  }
+  function startTopic(topic, limit) {
+    var run = function () {
+      consumeSeeds();
+      var ids = topicPackIds(topic, limit);
+      if (!ids.length) { notify('该话题暂无可用词包。'); return ids; }
+      MODE_LABEL['topic:' + topic] = '话题词包';
+      startSession('topic:' + topic, { ids: ids });
+      return ids;
+    };
+    if (words.length) return Promise.resolve(run());
+    return load().then(run);
   }
 
   /* ---------------- stats & queues ---------------- */
@@ -589,7 +685,7 @@
       total: total, mastered: mastered, learning: learning, unseen: unseen,
       seenCount: seenCount, due: due, wrong: wrong, favHard: favHard,
       phraseDue: phraseDue, phraseWrong: phraseWrong,
-      daily: daily, quota: quota, newRemaining: newRemaining,
+      daily: daily, quota: quota, newRemaining: newRemaining, seeds: arr(v.seeds).length,
       streak: effectiveStreak(), daysLeft: daysLeft,
       finishDate: daysLeft ? addDaysKey(dateKey(), daysLeft - 1) : null
     };
@@ -1809,7 +1905,7 @@
       due: s.due, wrong: s.wrong,
       phraseDue: s.phraseDue, phraseWrong: s.phraseWrong,
       totalDue: s.due + s.phraseDue,
-      newRemaining: s.newRemaining, streak: s.streak,
+      newRemaining: s.newRemaining, streak: s.streak, seeds: s.seeds,
       dailyNew: s.daily.new, quota: s.quota,
       updatedAt: V().updatedAt || null
     };
@@ -1899,7 +1995,8 @@
   global.IELTSVocab = {
     mount: mount, render: render, load: load,
     remount: remount, reset: reset,
-    getDueCount: getDueCount, getReminderData: getReminderData
+    getDueCount: getDueCount, getReminderData: getReminderData,
+    startTopic: startTopic, consumeSeeds: consumeSeeds
   };
 
   // Convenience: auto-mount when the host page provides a container.

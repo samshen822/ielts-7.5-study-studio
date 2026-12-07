@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.4.0 — local persistence layer (author: @Sam).
+ * IELTS 7.5 Study Studio v0.5.0 — local persistence layer (author: @Sam).
  * IndexedDB is the primary store; localStorage holds ONE synchronous cache
  * copy (CACHE_KEY) as fallback / migration source for pre-v0.1 data.
  * Legacy split mirrors are read for migration but no longer written, so a
@@ -12,7 +12,7 @@
  */
 (function (global) {
   const APP_ID = 'ielts-7.5-study-studio';
-  const APP_VERSION = '0.4.0';
+  const APP_VERSION = '0.5.0';
   const SCHEMA_VERSION = 1;
   const DB_NAME = 'ielts-7.5-study-studio';
   const DB_VERSION = 1;
@@ -73,7 +73,7 @@
   const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
   function emptyVocab() {
-    return { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: VOCAB_DEFAULT_NEW_PER_DAY }, updatedAt: '' };
+    return { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: VOCAB_DEFAULT_NEW_PER_DAY }, updatedAt: '', seeds: [] };
   }
   // Strict integer field: numeric strings coerce, but booleans/null/objects
   // (which Number() would turn into 1/0) fall back instead.
@@ -149,6 +149,30 @@
     }
     return daily;
   }
+  // Wrong-answer vocabulary seeds (v0.5.0): words extracted from missed
+  // questions, consumed by vocab.js once the lexicon shards load. Kept
+  // in unified state so they survive reloads and ride along in backups.
+  function normalizeVocabSeeds(raw) {
+    const seeds = [];
+    const seen = new Set();
+    for (const entry of arr(raw)) {
+      if (!isObj(entry)) continue;
+      const word = str(entry.word).trim().toLowerCase().slice(0, 80);
+      if (!word || /[^a-z'\- ]/.test(word)) continue;
+      const sourceId = str(entry.sourceId).slice(0, 80);
+      const key = `${word}|${sourceId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      seeds.push({
+        word,
+        topic: str(entry.topic).slice(0, 40),
+        sourceId,
+        addedAt: dateTimeField(entry.addedAt) || ''
+      });
+      if (seeds.length >= 200) break;
+    }
+    return seeds;
+  }
   function normalizeVocab(raw) {
     const vocab = emptyVocab();
     if (!isObj(raw)) return vocab;
@@ -169,6 +193,7 @@
     const settings = isObj(raw.settings) ? raw.settings : {};
     vocab.settings = { newPerDay: intField(settings.newPerDay, VOCAB_DEFAULT_NEW_PER_DAY, 0, 200) };
     vocab.updatedAt = dateTimeField(raw.updatedAt);
+    vocab.seeds = normalizeVocabSeeds(raw.seeds);
     return vocab;
   }
 
@@ -185,7 +210,7 @@
       cambridge: { book: '', test: '', section: 'full', answers: Array(40).fill(''), key: '', result: '', review: [] },
       writing: { track: 'academic', view: 'task2', drafts: {} },
       position: { skill: 'reading', indexes: { reading: 0, listening: 0, writing: 0, speaking: 0, foundation: 0 }, listenView: 'quick', listenType: 'choice' },
-      path: { currentWeek: 1, doneTasks: {}, diagnostic: null, setSession: null },
+      path: { currentWeek: 1, doneTasks: {}, diagnostic: null, setSession: null, dailyQueue: null },
       goals: { weeklyMinutes: 300, targetBand: 7.5 },
       reminders: { enabled: true, dailyTime: '20:00', wrongDue: true, streak: true, weeklyGoal: true, notifications: false, lastNotified: {} },
       meta: { createdAt: at, updatedAt: at, lastSavedAt: null, migratedFrom: null, revision: 0 }
@@ -342,6 +367,45 @@
     return out;
   }
 
+  // Daily queue (v0.5.0): today's assembled task list with per-item
+  // status, so a queue run survives reloads and resumes where it stopped.
+  function normalizeDailyQueue(raw) {
+    if (!isObj(raw) || !Array.isArray(raw.items)) return null;
+    const items = [];
+    const seen = new Set();
+    for (const entry of raw.items) {
+      if (!isObj(entry)) continue;
+      const id = str(entry.id).slice(0, 80);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      items.push({
+        id,
+        kind: entry.kind === 'vocab' ? 'vocab' : 'question',
+        source: ['review', 'plan', 'weak', 'new', 'vocab'].includes(entry.source) ? entry.source : 'new',
+        reason: str(entry.reason).slice(0, 160),
+        skill: str(entry.skill).slice(0, 40),
+        type: str(entry.type).slice(0, 80),
+        topic: str(entry.topic).slice(0, 80),
+        title: str(entry.title).slice(0, 200),
+        status: ['pending', 'done', 'skipped'].includes(entry.status) ? entry.status : 'pending'
+      });
+      if (items.length >= 40) break;
+    }
+    if (!items.length) return null;
+    const composition = isObj(raw.composition) ? raw.composition : {};
+    return {
+      date: dateField(raw.date),
+      dayId: str(raw.dayId).slice(0, 80),
+      week: Math.min(52, Math.max(1, Math.round(num(raw.week, 1)) || 1)),
+      items,
+      composition: Object.fromEntries(['review', 'plan', 'weak', 'new', 'vocab']
+        .map((k) => [k, Math.max(0, Math.round(num(composition[k], 0)))])),
+      overflowDue: Math.max(0, Math.round(num(raw.overflowDue, 0))),
+      createdAt: dateTimeField(raw.createdAt) || '',
+      completedAt: dateTimeField(raw.completedAt) || ''
+    };
+  }
+
   // Accepts the v0.1 unified shape, a legacy backup export, or a legacy
   // localStorage key map. Always returns a complete, safe state object.
   function normalizeState(raw, now) {
@@ -395,7 +459,8 @@
       currentWeek: Math.min(52, Math.max(1, Math.round(num(pathRaw.currentWeek, 1)) || 1)),
       doneTasks: isObj(pathRaw.doneTasks) ? Object.fromEntries(Object.entries(pathRaw.doneTasks).filter(([, v]) => v === true)) : {},
       diagnostic: isObj(pathRaw.diagnostic) ? pathRaw.diagnostic : null,
-      setSession: isObj(pathRaw.setSession) ? pathRaw.setSession : null
+      setSession: isObj(pathRaw.setSession) ? pathRaw.setSession : null,
+      dailyQueue: normalizeDailyQueue(pathRaw.dailyQueue)
     };
     const goals = isObj(src.goals) ? src.goals : {};
     base.goals = {
@@ -564,7 +629,12 @@
       track: newer.writing.track, view: newer.writing.view,
       drafts: { ...older.writing.drafts, ...newer.writing.drafts }
     };
-    merged.path = { ...newer.path, doneTasks: { ...base.path.doneTasks, ...overlay.path.doneTasks } };
+    // Daily queue: keep whichever copy has more completed items (a fresh
+    // empty state must not wipe today's queue progress on merge).
+    const queueScore = (q) => (q ? q.items.filter((i) => i.status === 'done').length * 1000 + q.items.length : -1);
+    const dailyQueue = queueScore(overlay.path.dailyQueue) >= queueScore(base.path.dailyQueue)
+      ? overlay.path.dailyQueue : base.path.dailyQueue;
+    merged.path = { ...newer.path, doneTasks: { ...base.path.doneTasks, ...overlay.path.doneTasks }, dailyQueue };
     // Vocab: per-card keep the copy with more answered exposures.
     const cards = {};
     for (const id of new Set([...Object.keys(base.vocab.cards), ...Object.keys(overlay.vocab.cards)])) {
@@ -585,8 +655,12 @@
     const streakSource = String(overlay.vocab.lastStudyDate || '') > String(base.vocab.lastStudyDate || '') ? overlay.vocab
       : (String(base.vocab.lastStudyDate || '') > String(overlay.vocab.lastStudyDate || '') ? base.vocab
         : (overlay.vocab.streak >= base.vocab.streak ? overlay.vocab : base.vocab));
+    const seedMap = new Map();
+    for (const seed of [...base.vocab.seeds, ...overlay.vocab.seeds]) {
+      seedMap.set(`${seed.word}|${seed.sourceId}`, seed);
+    }
     merged.vocab = {
-      cards, daily,
+      cards, daily, seeds: [...seedMap.values()].slice(-200),
       streak: streakSource.streak, lastStudyDate: streakSource.lastStudyDate,
       settings: { ...vocabNewer.settings },
       updatedAt: String(overlay.vocab.updatedAt || '') > String(base.vocab.updatedAt || '') ? overlay.vocab.updatedAt : base.vocab.updatedAt
@@ -629,6 +703,7 @@
       reviewQueue: s.reviewQueue.length, vocabDeck: s.vocabDeck.length,
       vocabCards: Object.keys(vocab.cards).length,
       vocabDailyDays: Object.keys(vocab.daily).length,
+      vocabSeeds: vocab.seeds.length,
       writingDrafts: Object.keys(s.writing.drafts).length,
       cambridgeAnswers: s.cambridge.answers.filter(Boolean).length,
       pathDoneTasks: Object.keys(s.path.doneTasks).length
@@ -1353,7 +1428,7 @@
     APP_ID, APP_VERSION, SCHEMA_VERSION, DB_NAME, CACHE_KEY, LEGACY_KEYS, VOCAB_STATE_KEY,
     VOCAB_MIRROR_KEY, VOCAB_MIRROR_KEYS, SIGNAL_KEY, CHANNEL_NAME, REMOUNT_EVENT,
     LOCAL_QUOTA_LIMIT_BYTES, QUOTA_WARN_RATIO, SKILLS,
-    emptyState, emptyVocab, normalizeState, normalizeVocab, hasLegacyData, readLegacy, writeMirrors,
+    emptyState, emptyVocab, normalizeState, normalizeVocab, normalizeVocabSeeds, normalizeDailyQueue, hasLegacyData, readLegacy, writeMirrors,
     clearVocabMirrors, syncVocabMirror, estimateLocalUsage, quotaInfo, mergeStates,
     checksum, countsOf, compareCounts, makeBackup, parseBackup, inspectBackup, createImportSnapshot,
     computeStats, filterSessions, createStore,

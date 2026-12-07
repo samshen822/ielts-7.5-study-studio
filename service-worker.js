@@ -25,7 +25,7 @@
  */
 'use strict';
 
-const STATIC_CACHE = 'ielts-prep-static-v21';
+const STATIC_CACHE = 'ielts-prep-static-v22';
 const VOCAB_CACHE = 'ielts-prep-vocab-v1';
 const RUNTIME_CACHE = 'ielts-prep-runtime-v1';
 const KEEP_CACHES = [STATIC_CACHE, VOCAB_CACHE, RUNTIME_CACHE];
@@ -37,6 +37,7 @@ const APP_SHELL = [
   './styles.css',
   './vocab.css',
   './storage.js',
+  './core-loop.js',
   './app.js',
   './vocab-manifest.js',
   './vocab.js',

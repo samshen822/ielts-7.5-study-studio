@@ -2,7 +2,7 @@
   "id": "./",
   "name": "向 7.5 进发 · IELTS Study Studio",
   "short_name": "雅思 7.5",
-  "description": "雅思备考计划、四科练习、口语反馈和学习记录（v0.4.0，作者 @Sam，本地 IndexedDB 落库）。",
+  "description": "雅思备考计划、四科练习、口语反馈和学习记录（v0.5.0，作者 @Sam，本地 IndexedDB 落库）。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
@@ -28,7 +28,7 @@
       "purpose": "any maskable"
     }
   ],
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": "@Sam",
   "prefer_related_applications": false
 }

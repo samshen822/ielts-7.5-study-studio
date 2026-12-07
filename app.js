@@ -218,8 +218,10 @@
   function ensureAllBank() { return ensureBank(BANK_ALL_FILES); }
   rebuildBankCatalog();
   const Store = (typeof IELTSStorage !== 'undefined') ? IELTSStorage : null;
+  const Core = (typeof IELTS_CORE_LOOP !== 'undefined') ? IELTS_CORE_LOOP : null;
+  let dailyQueueActive = false;
   let attempts = [], cambridgeState = {}, writingDrafts = {}, goals = {weeklyMinutes:300,targetBand:7.5};
-  let pathState = {currentWeek:1,doneTasks:{},diagnostic:null,setSession:null};
+  let pathState = {currentWeek:1,doneTasks:{},diagnostic:null,setSession:null,dailyQueue:null};
   let reminders = {enabled:true,dailyTime:'20:00',wrongDue:true,streak:true,weeklyGoal:true,notifications:false,lastNotified:{}};
   let practiceTimer = null, practiceTick = null;
   let storageStatus = {mode:'localstorage', lastSavedAt:null, error:null};
@@ -330,6 +332,160 @@
     const endedAt=new Date().toISOString();
     return {startedAt:practiceTimer?practiceTimer.startedAt:endedAt,endedAt,durationSec:practiceElapsedSec()};
   }
+
+  /* v0.5.0 core learning loop (@Sam): weakness profile -> daily queue
+     -> wrong-answer resolution + vocab seeds -> milestone gap. */
+  const TYPE_LABELS={'form-completion':'表格填空','table-completion':'表格填空','sentence-completion':'句子填空','notes-completion':'笔记填空','multiple-choice':'多项选择','matching':'信息匹配','matching-information':'信息匹配','matching-headings':'段落标题匹配','map-labelling':'地图标注','summary-completion':'摘要填空','flow-chart-completion':'流程图填空','true-false-not-given':'判断题 T/F/NG','gap-fill':'填空','speaking':'口语','writing':'写作'};
+  const typeLabel=(t)=>TYPE_LABELS[t]||t||'综合题型';
+  function weaknessProfile(){
+    if(!Core)return{byType:[],byTopic:[],bySkill:[],weakest:[],weakestType:null,weakestTopic:null,weakestSkill:null,hasSignal:false};
+    return Core.analyzeWeakness(attempts,BANK_CATALOG);
+  }
+  function todayPlanDay(week){
+    const days=(week&&week.days)||[];
+    if(!days.length)return null;
+    const weekday=new Date().getDay(); // 0 Sun .. 6 Sat; plan days are 1..6
+    const wanted=weekday===0?6:weekday;
+    return days.find(d=>d.day===wanted&&!pathState.doneTasks[d.id])
+      || days.find(d=>!pathState.doneTasks[d.id]) || days[wanted-1] || days[0];
+  }
+  function vocabQueueCounts(){
+    const today=dateKey();
+    const daily=(vocabState&&vocabState.daily&&vocabState.daily[today])||{new:0};
+    const quota=Number(vocabState&&vocabState.settings&&vocabState.settings.newPerDay)||22;
+    return{due:vocabDueCount(),seeds:((vocabState&&vocabState.seeds)||[]).length,
+      newRemaining:Math.max(0,quota-(daily.new||0))};
+  }
+  function ensureDailyQueue(force){
+    const today=dateKey();
+    const existing=pathState.dailyQueue;
+    if(!force&&existing&&existing.date===today&&existing.items&&existing.items.length)return existing;
+    if(!Core||!BANK_CATALOG.length)return existing&&existing.date===today?existing:null;
+    const week=(BANK_PATH.weeks||[])[pathState.currentWeek-1];
+    const day=todayPlanDay(week);
+    const built=Core.buildDailyQueue({
+      catalog:BANK_CATALOG,attempts,reviewQueue,
+      planRefs:day?day.refs:[],week:pathState.currentWeek,date:today,
+      weakness:weaknessProfile(),vocab:vocabQueueCounts(),limit:20
+    });
+    pathState.dailyQueue={...built,dayId:day?day.id:'',createdAt:new Date().toISOString(),completedAt:''};
+    persist();
+    return pathState.dailyQueue;
+  }
+  function queueRemaining(queue){
+    return queue?queue.items.filter(i=>i.status==='pending').length:0;
+  }
+  function markQueueItem(id,status){
+    const queue=pathState.dailyQueue;
+    if(!queue||queue.date!==dateKey())return;
+    const item=queue.items.find(i=>i.id===id);
+    if(item&&item.status!==status){item.status=status;persist();}
+  }
+  function finishDailyQueue(){
+    const queue=pathState.dailyQueue;
+    dailyQueueActive=false;
+    if(queue&&!queue.completedAt){
+      queue.completedAt=new Date().toISOString();
+      if(queue.dayId)pathState.doneTasks[queue.dayId]=true;
+      persist();
+    }
+    notify('今日核心队列完成：到期复习、计划新题、弱项补强与单词已闭环。');
+    renderPath();renderYearOverview();renderReminders();
+  }
+  function openQueueItem(item){
+    if(!item){finishDailyQueue();return;}
+    if(item.kind==='vocab'){
+      markQueueItem(item.id,'done');
+      showPage('vocab');
+      notify('队列最后一项：今日单词。学完即完成今日核心队列。');
+      const queue=pathState.dailyQueue;
+      if(queue&&queueRemaining(queue)===0&&!queue.completedAt){
+        queue.completedAt=new Date().toISOString();
+        if(queue.dayId)pathState.doneTasks[queue.dayId]=true;
+        persist();
+      }
+      dailyQueueActive=false;
+      return;
+    }
+    openBankQuestion(item.id);
+  }
+  function startDailyQueue(force){
+    ensureAllBank().then(()=>{
+      const queue=ensureDailyQueue(!!force);
+      if(!queue||!queue.items.length){notify('今日队列暂不可用，请先进入题库加载。');return;}
+      const next=queue.items.find(i=>i.status==='pending');
+      if(!next){finishDailyQueue();return;}
+      dailyQueueActive=true;
+      openQueueItem(next);
+    }).catch(err=>notify(`题库加载失败：${err.message}，请刷新重试`));
+  }
+  function advanceDailyQueue(currentId){
+    const queue=pathState.dailyQueue;
+    if(!dailyQueueActive||!queue||queue.date!==dateKey())return false;
+    const current=queue.items.find(i=>i.id===currentId);
+    if(!current)return false;
+    markQueueItem(currentId,'done');
+    const next=queue.items.find(i=>i.status==='pending');
+    if(!next){finishDailyQueue();showPage('bank');return true;}
+    openQueueItem(next);
+    return true;
+  }
+  function dailyQueueHTML(){
+    const queue=pathState.dailyQueue&&pathState.dailyQueue.date===dateKey()?pathState.dailyQueue:null;
+    if(!queue){
+      return `<section class="core-queue" aria-label="今日核心队列">
+        <div class="core-queue-head"><div><span class="eyebrow">TODAY · CORE LOOP</span><h4>今日核心队列</h4>
+        <p>一键按「到期错题 → 今日计划 → 弱项补强 → 新题 → 单词」自动组卷（约 20 项）。</p></div>
+        <button type="button" class="button button-dark" data-daily-queue-start>开始今日队列 →</button></div>
+      </section>`;
+    }
+    const done=queue.items.filter(i=>i.status==='done').length;
+    const c=queue.composition||{};
+    const sourceName={review:'到期错题',plan:'今日计划',weak:'弱项补强',new:'新题',vocab:'单词'};
+    return `<section class="core-queue" aria-label="今日核心队列">
+      <div class="core-queue-head"><div><span class="eyebrow">TODAY · CORE LOOP</span><h4>今日核心队列 ${done}/${queue.items.length}</h4>
+      <p>到期错题 ${c.review||0} · 今日计划 ${c.plan||0} · 弱项补强 ${c.weak||0} · 新题 ${c.new||0} · 单词 ${c.vocab||0}${queue.overflowDue?` · 另有 ${queue.overflowDue} 道到期错题顺延明天`:''}</p></div>
+      <div class="core-queue-actions">
+        <button type="button" class="button button-dark" data-daily-queue-start>${done?'继续今日队列 →':'开始今日队列 →'}</button>
+        <button type="button" class="button button-outline" data-daily-queue-rebuild>按最新数据重组</button>
+      </div></div>
+      <div class="core-queue-bar" aria-hidden="true"><i style="width:${queue.items.length?Math.round(done/queue.items.length*100):0}%"></i></div>
+      <ol class="core-queue-list">${queue.items.map(item=>`<li class="${item.status==='done'?'done':''}">
+        <span class="core-queue-source source-${esc(item.source)}">${esc(sourceName[item.source]||item.source)}</span>
+        <span class="core-queue-title">${esc(item.kind==='vocab'?item.title:`${item.id} · ${item.title}`)}</span>
+        <small>${esc(item.reason||'')}</small>
+        ${item.status==='pending'?`<button type="button" class="text-button" data-queue-open="${esc(item.id)}">开始</button>`:'<span class="core-queue-done">✓</span>'}
+      </li>`).join('')}</ol>
+    </section>`;
+  }
+  function bindDailyQueue(root){
+    const scope=root||document;
+    $$('[data-daily-queue-start]',scope).forEach(b=>b.addEventListener('click',()=>startDailyQueue(false)));
+    $$('[data-daily-queue-rebuild]',scope).forEach(b=>b.addEventListener('click',()=>startDailyQueue(true)));
+    $$('[data-queue-open]',scope).forEach(b=>b.addEventListener('click',()=>{
+      const queue=pathState.dailyQueue;
+      const item=queue&&queue.items.find(i=>i.id===b.dataset.queueOpen);
+      if(item){dailyQueueActive=true;openQueueItem(item);}
+    }));
+  }
+  function milestoneHTML(){
+    if(!Core)return'';
+    const detail=estimatedBandDetail();
+    const gap=Core.milestoneGap({week:pathState.currentWeek,overall:detail.overall,bands:detail});
+    const names={listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'};
+    const statusText={ahead:'已达里程碑目标', 'on-track':'在轨道上',behind:'落后里程碑',unknown:'待诊断后估算'};
+    return `<section class="milestone-gap" aria-label="里程碑差距">
+      <div class="milestone-gap-head"><b>W${gap.milestoneWeek} 里程碑目标 Band ${gap.targetOverall.toFixed(1)}</b>
+      <span>${statusText[gap.status]}${gap.gap!==null?` · 还差 ${gap.gap.toFixed(1)}` : ''} · 距里程碑 ${gap.weeksLeft} 周${gap.finalGap!==null?` · 距 7.5 还差 ${gap.finalGap.toFixed(1)}`:''}</span></div>
+      ${gap.progressPct!==null?`<div class="core-queue-bar" aria-hidden="true"><i style="width:${gap.progressPct}%"></i></div>`:''}
+      <div class="milestone-skill-grid">${Object.entries(gap.skills).map(([name,s])=>`<article>
+        <span>${names[name]}</span><strong>${s.band===null?'—':s.band.toFixed(1)} / ${s.target.toFixed(1)}</strong>
+        <small>${s.gap===null?'待估算':s.gap>0?`差 ${s.gap.toFixed(1)}`:'已达标'}</small>
+        <div class="core-queue-bar" aria-hidden="true"><i style="width:${s.band===null?0:Math.min(100,Math.round(s.band/s.target*100))}%"></i></div>
+      </article>`).join('')}</div>
+      ${gap.pacePerWeek!==null&&gap.gap>0?`<p class="muted">按里程碑倒推需约 ${gap.pacePerWeek.toFixed(2)} Band/周${gap.pacePerWeek>0.25?'，节奏偏紧：优先补最弱科与到期错题，必要时延长本阶段而非硬赶。':'，保持每日队列即可。'}</p>`:''}
+    </section>`;
+  }
   function recordAttempt(attemptSkill,kind,title,correct,total,meta={}){
     const timing=finishPracticeTiming();
     attempts.unshift({id:`a-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,at:timing.endedAt,date:dateKey(),skill:attemptSkill,kind,title,correct,total:total||1,questionId:meta.questionId||meta.id||'',questionType:meta.questionType||meta.type||'',topic:meta.topic||'',set:meta.set||0,group:meta.group||'',...timing});
@@ -397,6 +553,19 @@
   function exportStudyTools(){const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),reviewQueue,vocabDeck},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ielts-personal-review.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('复习数据备份已导出')}
   function recordMissed(q,reason,details={}){
     const itemSkill=details.skill||skill;
+    // v0.5.0 单词联动：错题生词入单词复习 seeds，词库加载后自动进错词本。
+    if(Core&&q&&q.id){
+      const seeds=Core.extractVocabSeeds(q,{correctAnswer:details.correctAnswer||q.answer});
+      if(seeds.length){
+        if(!Array.isArray(vocabState.seeds))vocabState.seeds=[];
+        const seen=new Set(vocabState.seeds.map(x=>`${x.word}|${x.sourceId}`));
+        for(const seed of seeds){
+          const key=`${seed.word}|${seed.sourceId}`;
+          if(!seen.has(key)){vocabState.seeds.push({...seed,addedAt:new Date().toISOString()});seen.add(key);}
+        }
+        vocabState.seeds=vocabState.seeds.slice(-200);
+      }
+    }
     addReview({id:details.id||q.id||`q-${itemSkill}-${q.title}`,title:`${SKILLS[itemSkill].name} · ${q.title}`,questionTitle:q.title,skill:itemSkill,
       note:reason||q.explain||'再次复核题目证据',reason:reason||q.explain||'再次复核题目证据',
       myAnswer:details.myAnswer||'',correctAnswer:details.correctAnswer||q.answer||'',
@@ -550,9 +719,13 @@
       }
       return r;
     });
+    const queue=pathState.dailyQueue&&pathState.dailyQueue.date===today?pathState.dailyQueue:null;
+    const queueLeft=queueRemaining(queue);
+    if(queueLeft>0)list.unshift({id:'daily-queue',level:'info',title:'今日核心队列',body:`还剩 ${queueLeft} 项（到期错题+计划+弱项+单词），一键继续。`,action:'bank',count:queueLeft});
+    const seedCount=((vocabState&&vocabState.seeds)||[]).length;
     if(reminders.wrongDue){
       const dueVocab=vocabDueCount();
-      if(dueVocab>0)list.push({id:'vocab-due',level:'warn',title:'单词到期复习',body:`${dueVocab} 个单词/词卡已到期，先复习再学新词。`,action:'vocab',count:dueVocab});
+      if(dueVocab>0||seedCount>0)list.push({id:'vocab-due',level:'warn',title:'单词到期复习',body:`${dueVocab} 个单词/词卡已到期${seedCount?`，另有 ${seedCount} 个错题生词待入复习`:''}，先复习再学新词。`,action:'vocab',count:dueVocab+seedCount});
     }
     const [hh,mm]=String(reminders.dailyTime||'20:00').split(':').map(Number);
     const now=new Date();
@@ -573,6 +746,7 @@
       $$('[data-reminder-action]',banner).forEach(b=>b.addEventListener('click',()=>{
         if(b.dataset.reminderAction==='review'){showPage('progress');setTimeout(()=>$('#study-tools')?.scrollIntoView({behavior:'smooth'}),50)}
         else if(b.dataset.reminderAction==='vocab')showPage('vocab');
+        else if(b.dataset.reminderAction==='bank'){showPage('bank');startDailyQueue(false)}
         else showPage('practice');
       }));
     }
@@ -783,12 +957,18 @@
     const [second, secondBand] = sorted[1];
     const detail = estimatedBandDetail();
     const overall = detail.overall;
+    const profile = weaknessProfile();
+    const weakSignal = profile.weakestType
+      ? `近期数据：${SKILLS[profile.weakestType.skill]?.name||profile.weakestType.skill}「${typeLabel(profile.weakestType.name)}」正确率 ${profile.weakestType.accuracy}%（${profile.weakestType.correct}/${profile.weakestType.done}），今日队列已自动加练该题型。`
+      : profile.weakestTopic
+        ? `近期数据：「${profile.weakestTopic.label}」话题正确率 ${profile.weakestTopic.accuracy}%，今日队列已自动加练并配话题词包。`
+        : '';
     return {
       weakest, weakestBand, second, secondBand, overall,
       startWeek: (pathState.diagnostic && pathState.diagnostic.startWeek) || pathState.currentWeek,
       text: `诊断推荐：最弱项${names[weakest]}（Band ${weakestBand.toFixed(1)}），其次${names[second]}（Band ${secondBand.toFixed(1)}）。`
         + `建议本周约 40% 时间给${names[weakest]}、25% 给${names[second]}，其余两科保持手感。${actions[weakest]}`
-        + (overall !== null ? `当前预计 Overall ${overall.toFixed(1)}，距离 7.5 还差 ${Math.max(0, 7.5 - overall).toFixed(1)}。` : '')
+        + (overall !== null ? `当前预计 Overall ${overall.toFixed(1)}，距离 7.5 还差 ${Math.max(0, 7.5 - overall).toFixed(1)}。` : '') + weakSignal
     };
   }
   function renderYearOverview() {
@@ -812,10 +992,13 @@
         <article><span>累计作答</span><strong>${total} 题</strong><small>正确率 ${accuracy === null ? '暂无' : accuracy + '%'}</small></article>
         <article><span>预计 Band（滚动）</span><strong>${band === null ? '待诊断' : band.toFixed(1)}</strong><small>${band === null ? '完成四科诊断后估算（写/说不默认 6.5）' : `距离 7.5 还差 ${Math.max(0, 7.5 - band).toFixed(1)}`}<br>听 ${bandText(detail.listening.band)}（${esc(detail.listening.source)}）· 读 ${bandText(detail.reading.band)}（${esc(detail.reading.source)}）· 写 ${bandText(detail.writing.band)} · 说 ${bandText(detail.speaking.band)}</small></article>
       </div>
+      ${milestoneHTML()}
+      ${dailyQueueHTML()}
       ${recommendation ? `<p class="muted">${esc(recommendation.text)}</p>` : ''}
       <p class="muted">${esc(BANK_PATH.disclaimer || '52 周路径提供支持一年冲刺 Band 7.5 的训练量与顺序，不承诺任何人必达；实际进度取决于起点、投入、反馈质量与考试状态。')}</p>`;
     const btn = mount.querySelector('[data-go-bank]');
     if (btn) btn.addEventListener('click', () => showPage('bank'));
+    bindDailyQueue(mount);
   }
   function renderDiagnostic() {
     const mount = $('#diagnostic-panel'); if (!mount) return;
@@ -885,6 +1068,7 @@
       <p class="muted">${esc(week.goal)}</p>
       ${week.milestone ? `<p class="milestone-note">★ ${esc(week.milestone)}</p>` : ''}
       <p class="muted">${esc(week.rescue)}</p>
+      ${dailyQueueHTML()}
       <div class="path-days">${week.days.map((day) => `<article class="path-day ${pathState.doneTasks[day.id] ? 'done' : ''}">
         <label><input type="checkbox" data-path-done="${esc(day.id)}" ${pathState.doneTasks[day.id] ? 'checked' : ''}> Day ${day.day} · ${esc(day.title)}</label>
         <small>${day.minutes} 分钟 · 本日队列 ${day.refs.length} 项（全部可点）</small>
@@ -902,6 +1086,7 @@
       persist(); renderPath();
     }));
     $$('[data-bank-open]', mount).forEach((btn) => btn.addEventListener('click', () => openBankQuestion(btn.dataset.bankOpen)));
+    bindDailyQueue(mount);
   }
   function populateBankFilters() {
     if (!BANK_CATALOG.length) return; // lazy bank not loaded yet
@@ -918,20 +1103,37 @@
     fill('#bank-difficulty', BANK_CATALOG.map((q) => q.difficulty));
   }
   function masteryHTML() {
-    const groups = {};
-    for (const a of attempts) {
-      if (!a.total) continue;
-      for (const key of [a.questionType, a.topic]) {
-        if (!key) continue;
-        groups[key] = groups[key] || { done: 0, correct: 0 };
-        groups[key].done += a.total; groups[key].correct += a.correct;
-      }
-    }
-    const weak = Object.entries(groups).filter(([, v]) => v.done >= 3)
-      .map(([name, v]) => ({ name, ...v, accuracy: Math.round(v.correct / v.done * 100) }))
-      .sort((a, b) => a.accuracy - b.accuracy).slice(0, 5);
-    if (!weak.length) return '<p class="muted">掌握度：完成至少 3 道同题型/话题题后，这里会给出薄弱项推荐。</p>';
-    return `<h4>薄弱项推荐（按题型/话题掌握度）</h4><div class="mastery-grid">${weak.map((w) => `<article><strong>${esc(w.name)}</strong><span>${w.accuracy}% · ${w.correct}/${w.done}</span><small>建议优先练该题型/话题，并重做到期错题。</small></article>`).join('')}</div>`;
+    const profile = weaknessProfile();
+    if (!profile.hasSignal) return '<p class="muted">掌握度：完成至少 3 道同题型/话题题后，这里会给出薄弱项，并自动驱动今日队列组卷与话题词包。</p>';
+    const skillName = (name) => SKILLS[name]?.name || name;
+    const cards = profile.weakest.map((w) => {
+      const label = w.dimension === 'type' ? typeLabel(w.name) : w.label;
+      const topic = w.dimension === 'topic' ? w.name : '';
+      return `<article><strong>${esc(skillName(w.skill))} · ${esc(label)}</strong>
+        <span>${w.accuracy}% · ${w.correct}/${w.done}</span>
+        <small>${w.dimension === 'type' ? '题型弱项：今日队列自动加练同题型新题。' : '话题弱项：今日队列加练同话题题，并可一键开话题词包。'}</small>
+        <div class="mastery-actions">
+          <button type="button" class="text-button" data-weak-drill="${esc(w.skill)}|${esc(w.dimension)}|${esc(w.name)}">加练弱项 →</button>
+          ${topic && Core ? `<button type="button" class="text-button" data-topic-pack="${esc(Core.vocabTopicFor(topic))}">话题词包 →</button>` : ''}
+        </div></article>`;
+    }).join('');
+    return `<h4>薄弱项推荐（按题型/话题正确率，已驱动今日队列）</h4><div class="mastery-grid">${cards}</div>`;
+  }
+  function bindMasteryActions(root) {
+    $$('[data-weak-drill]', root).forEach((btn) => btn.addEventListener('click', () => {
+      startDailyQueue(true);
+    }));
+    $$('[data-topic-pack]', root).forEach((btn) => btn.addEventListener('click', () => {
+      const topic = btn.dataset.topicPack;
+      showPage('vocab');
+      const start = () => {
+        if (window.IELTSVocab && typeof window.IELTSVocab.startTopic === 'function') {
+          window.IELTSVocab.startTopic(topic, 22);
+        }
+      };
+      if (window.IELTSVocab) start();
+      else setTimeout(start, 600);
+    }));
   }
   function renderBank() {
     if (!BANK_ALL_FILES.every(bankIsLoaded)) {
@@ -954,7 +1156,7 @@
     const summary = $('#bank-summary');
     if (summary) summary.innerHTML = [['听力', counts.listening], ['阅读', counts.reading], ['写作', counts.writing], ['口语', counts.speaking], ['基础训练', counts.foundation]]
       .map(([name, n]) => `<article><span>${name}</span><strong>${n.toLocaleString()}</strong></article>`).join('');
-    const mastery = $('#mastery-panel'); if (mastery) mastery.innerHTML = masteryHTML();
+    const mastery = $('#mastery-panel'); if (mastery) { mastery.innerHTML = masteryHTML(); bindMasteryActions(mastery); }
     const skillFilter = $('#bank-skill')?.value || 'all';
     const setFilter = $('#bank-set')?.value || 'all';
     const groupFilter = $('#bank-group')?.value || 'all';
@@ -1042,6 +1244,7 @@
   function nextQuestion() {
     if (questionNeedsBank()) { loadSkillBankInBackground(); return; }
     const q = QUESTIONS[skill][indexes[skill] % QUESTIONS[skill].length];
+    if (q && q.id && advanceDailyQueue(q.id)) return;
     if (skill === 'writing') {
       const defs = writingDefinitions();
       const current = currentKeyForView();
@@ -1179,7 +1382,7 @@
   }
   function renderListeningCompanion(){const tools=$('#audio-tools');const saved=cambridgeState||{};tools.innerHTML=`<div class="cambridge-companion"><div class="cambridge-companion-head"><div><span class="eyebrow">CAMBRIDGE IELTS · ANSWER SHEET</span><h4>真题配套模式</h4></div><label>练习方式<select id="listen-mode-select"><option value="quick">应用内单题听力</option><option value="types">结构化题型练习</option><option value="cambridge" selected>自有 Cambridge IELTS 音频伴练</option></select></label></div><p class="cambridge-notice">⚠️ 本站不提供音频、没有播放按钮：请用你自己的播放器播放合法拥有/借阅的 Cambridge IELTS 配套音频，本页只提供 40 题答题卡、计时与答案核对，也不上传或复制真题。想听应用内朗读请切到「应用内单题听力」。</p><div class="cambridge-book-row"><label>书册/来源<input id="cambridge-book" placeholder="例如 Cambridge IELTS 18" value="${esc(saved.book||'')}"></label><label>Test<input id="cambridge-test" placeholder="例如 Test 2" value="${esc(saved.test||'')}"></label><label>练习范围<select id="cambridge-section"><option value="full">完整 4 sections · 40 题</option>${CAMBRIDGE_SECTIONS.map(section=>`<option value="${section.number}">仅 Section ${section.number}</option>`).join('')}</select></label></div><div class="cambridge-timer-row"><span id="listen-timer-display">完整听力练习建议约 30 分钟；播放原书配套音频并自行控制进度。</span><button type="button" class="button button-outline" id="listen-timer-start">开始 30 分钟计时</button><button type="button" class="text-button" id="listen-timer-reset">重置</button></div><div class="listen-answer-sheet">${CAMBRIDGE_SECTIONS.map(section=>`<section class="listen-section" data-listen-section="${section.number}"><h5>${section.title} <small>10 题</small></h5><p>${section.hint} 常见题型：${section.types}。</p><div class="listen-answer-grid">${Array.from({length:10},(_,i)=>{const n=(section.number-1)*10+i+1;return `<label>${n}<input inputmode="text" autocomplete="off" data-listen-answer="${n}" aria-label="第 ${n} 题作答" value="${esc(saved.answers?.[n-1]||'')}"></label>`}).join('')}</div></section>`).join('')}</div><details class="answer-key-panel"><summary>输入书后答案 key 并核对（选填）</summary><p>粘贴官方答案，按逗号/空格/换行分隔 40 题。若只做一节，请仍按题号顺序输入该节 10 个答案。答案留存在本机浏览器。</p><textarea id="cambridge-key" rows="3" placeholder="例如：A, C, 14, ...">${esc(saved.key||'')}</textarea><button type="button" class="button button-dark" id="listen-check-key">核对答案</button><div id="listen-result" class="band-score-result" aria-live="polite">${esc(saved.result||'尚未核对答案')}</div></details><small class="cambridge-structure">IELTS Listening 官方结构参考：4 个部分、每部分 10 题；Part 1–2 日常社交，Part 3–4 教育培训；录音只播放一次、口音多样。本模式提供答题卡/计时，不会自动验证 Cambridge 真题题目。</small></div>`;
     $('#listen-mode-select').value='cambridge';$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});$('#cambridge-section').value=saved.section||'full';$('#cambridge-section').addEventListener('change',event=>{const selected=event.target.value;$$('[data-listen-section]').forEach(part=>part.hidden=selected!=='full'&&part.dataset.listenSection!==selected);markCambridgeDirty()});$$('[data-listen-answer]').forEach(input=>input.addEventListener('input',()=>saveCambridgeInputs()));['cambridge-book','cambridge-test','cambridge-key'].forEach(id=>$( '#'+id).addEventListener('input',()=>saveCambridgeInputs()));$('#listen-timer-start').addEventListener('click',startListeningTimer);$('#listen-timer-reset').addEventListener('click',resetListeningTimer);$('#listen-check-key').addEventListener('click',checkListeningKey);$('#question-content').textContent='本地语音合成只是原练习的辅助朗读，不能代替 Cambridge IELTS 原音频。请用你自己的真题材料完成正式模拟。';$('#answer-area').innerHTML='';$('#check-answer').hidden=true;$('#next-question').hidden=true;$('#feedback').textContent='';$('#feedback').className='feedback';const selected=$('#cambridge-section');$$('[data-listen-section]').forEach(part=>part.hidden=selected.value!=='full'&&part.dataset.listenSection!==selected.value)}
-  function renderListeningTypes(){const tools=$('#audio-tools'),item=LISTENING_TYPES[listenType];tools.innerHTML=`<div class="listening-type-workbench"><div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick">应用内原创快速练习</option><option value="types" selected>原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><label>题型<select id="listen-type-select">${Object.entries(LISTENING_TYPES).map(([key,value])=>`<option value="${key}">${value.title}</option>`).join('')}</select></label></div><p class="original-content-note">剑桥雅思风格原创练习，非真题：只参考考试结构与题型，题目全部原创。先点播放听，再作答；脚本默认折叠。</p>${ttsControlsHTML()}<article class="listen-type-prompt"><p class="question-meta">${esc(item.meta||'')} · 剑桥雅思风格原创练习，非真题</p><h4>${esc(item.title)}</h4><b>${esc(item.question)}</b>${item.options?`<div class="listen-type-options">${item.options.map((option,i)=>`<label><input type="radio" name="listen-type-answer" value="${esc(option)}"> ${String.fromCharCode(65+i)}. ${esc(option)}</label>`).join('')}</div>`:`<input id="listen-type-free" class="short-answer" placeholder="输入答案" aria-label="听力题答案">`}<button type="button" id="listen-type-check" class="button button-dark">核对答案</button><p id="listen-type-feedback" class="band-score-result" aria-live="polite">先作答后查看解释。</p><button type="button" id="listen-type-miss" class="text-button">加入错题复盘</button><button type="button" id="listen-type-next" class="text-button">下一道原创题 →</button></article></div>`;$('#listen-mode-select').value='types';$('#listen-type-select').value=listenType;$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});$('#listen-type-select').addEventListener('change',event=>{listenType=event.target.value;persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)});wireTTS(()=>item.text,item.text);$('#listen-type-check').addEventListener('click',event=>{const checkBtn=event.currentTarget||$('#listen-type-check');if(checkBtn.dataset.checked==='1'){notify('本题已核对，未重复计数；点下一道继续');return}const given=item.options?$('input[name="listen-type-answer"]:checked')?.value:$('#listen-type-free').value.trim();if(!given){notify('先提交一个答案');return}const correct=String(given).trim().toLowerCase()===item.answer.toLowerCase()||(!item.options&&String(given).trim().toLowerCase().includes('glove'));const feedback=$('#listen-type-feedback');feedback.innerHTML=`<b>${correct?'✓ 答对了':'✗ 答错了'}</b> · 正确答案：<b>${esc(item.answer)}</b><br><span class="approach"><b>精听练习：</b>${esc(item.approach||'逐句听辨限定词，再对照脚本核对证据句。')}</span><br>${esc(item.explain)}<br><span class="next-hint">点「下一道原创题 →」继续。</span>`;{const nb=$('#listen-type-next');if(nb)nb.classList.add('next-ready');}feedback.dataset.correct=correct?'true':'false';checkBtn.dataset.checked='1';checkBtn.disabled=true;checkBtn.textContent='已核对';recordAttempt('listening','listening-type',item.title,correct?1:0,1);if(!correct)recordMissed({title:item.title,explain:item.explain,answer:item.answer},'答案未匹配；复习关键词和限定条件。',{skill:'listening',myAnswer:String(given),correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}});const missBtn=$('#listen-type-miss');if(missBtn){missBtn.dataset.added='1';missBtn.disabled=true;missBtn.textContent='已加入错题复盘'}});$('#listen-type-miss').addEventListener('click',event=>{const missBtn=event.currentTarget||$('#listen-type-miss');if(missBtn.dataset.added==='1'){notify('已加入错题复盘，未重复计数');return}missBtn.dataset.added='1';missBtn.disabled=true;missBtn.textContent='已加入错题复盘';recordMissed({title:item.title,explain:item.explain,answer:item.answer},'手动标记为需复习。',{skill:'listening',correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}})});$('#listen-type-next').addEventListener('click',()=>{const keys=Object.keys(LISTENING_TYPES);listenType=keys[(keys.indexOf(listenType)+1)%keys.length];persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)})}
+  function renderListeningTypes(){const tools=$('#audio-tools'),item=LISTENING_TYPES[listenType];tools.innerHTML=`<div class="listening-type-workbench"><div class="quick-listen-head"><label>练习模式<select id="listen-mode-select"><option value="quick">应用内原创快速练习</option><option value="types" selected>原创结构化题型</option><option value="cambridge">自有 Cambridge IELTS 音频伴练</option></select></label><label>题型<select id="listen-type-select">${Object.entries(LISTENING_TYPES).map(([key,value])=>`<option value="${key}">${value.title}</option>`).join('')}</select></label></div><p class="original-content-note">剑桥雅思风格原创练习，非真题：只参考考试结构与题型，题目全部原创。先点播放听，再作答；脚本默认折叠。</p>${ttsControlsHTML()}<article class="listen-type-prompt"><p class="question-meta">${esc(item.meta||'')} · 剑桥雅思风格原创练习，非真题</p><h4>${esc(item.title)}</h4><b>${esc(item.question)}</b>${item.options?`<div class="listen-type-options">${item.options.map((option,i)=>`<label><input type="radio" name="listen-type-answer" value="${esc(option)}"> ${String.fromCharCode(65+i)}. ${esc(option)}</label>`).join('')}</div>`:`<input id="listen-type-free" class="short-answer" placeholder="输入答案" aria-label="听力题答案">`}<button type="button" id="listen-type-check" class="button button-dark">核对答案</button><p id="listen-type-feedback" class="band-score-result" aria-live="polite">先作答后查看解释。</p><button type="button" id="listen-type-miss" class="text-button">加入错题复盘</button><button type="button" id="listen-type-next" class="text-button">下一道原创题 →</button></article></div>`;$('#listen-mode-select').value='types';$('#listen-type-select').value=listenType;$('#listen-mode-select').addEventListener('change',event=>{listenView=event.target.value;persist();renderQuestion()});$('#listen-type-select').addEventListener('change',event=>{listenType=event.target.value;persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)});wireTTS(()=>item.text,item.text);$('#listen-type-check').addEventListener('click',event=>{const checkBtn=event.currentTarget||$('#listen-type-check');if(checkBtn.dataset.checked==='1'){notify('本题已核对，未重复计数；点下一道继续');return}const given=item.options?$('input[name="listen-type-answer"]:checked')?.value:$('#listen-type-free').value.trim();if(!given){notify('先提交一个答案');return}const correct=String(given).trim().toLowerCase()===item.answer.toLowerCase()||(!item.options&&String(given).trim().toLowerCase().includes('glove'));const feedback=$('#listen-type-feedback');feedback.innerHTML=`<b>${correct?'✓ 答对了':'✗ 答错了'}</b> · 正确答案：<b>${esc(item.answer)}</b><br><span class="approach"><b>精听练习：</b>${esc(String(item.approach||'逐句听辨限定词，再对照脚本核对证据句。').replace(/^精听练习：/,''))}</span><br>${esc(item.explain)}<br><span class="next-hint">点「下一道原创题 →」继续。</span>`;{const nb=$('#listen-type-next');if(nb)nb.classList.add('next-ready');}feedback.dataset.correct=correct?'true':'false';checkBtn.dataset.checked='1';checkBtn.disabled=true;checkBtn.textContent='已核对';recordAttempt('listening','listening-type',item.title,correct?1:0,1);if(!correct)recordMissed({title:item.title,explain:item.explain,answer:item.answer},'答案未匹配；复习关键词和限定条件。',{skill:'listening',myAnswer:String(given),correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}});const missBtn=$('#listen-type-miss');if(missBtn){missBtn.dataset.added='1';missBtn.disabled=true;missBtn.textContent='已加入错题复盘'}});$('#listen-type-miss').addEventListener('click',event=>{const missBtn=event.currentTarget||$('#listen-type-miss');if(missBtn.dataset.added==='1'){notify('已加入错题复盘，未重复计数');return}missBtn.dataset.added='1';missBtn.disabled=true;missBtn.textContent='已加入错题复盘';recordMissed({title:item.title,explain:item.explain,answer:item.answer},'手动标记为需复习。',{skill:'listening',correctAnswer:item.answer,redo:{skill:'listening',listenView:'types',listenType}})});$('#listen-type-next').addEventListener('click',()=>{const keys=Object.keys(LISTENING_TYPES);listenType=keys[(keys.indexOf(listenType)+1)%keys.length];persist();renderListeningTypes();startPracticeTimer('listening-type',LISTENING_TYPES[listenType].title)})}
   function cambridgeFingerprint(book,test,section,answers,key){
     return JSON.stringify([book||'',test||'',section||'full',answers||[],key||'']);
   }
@@ -1272,7 +1475,7 @@
   function isListeningQuestion(q){return skill==='listening'||(q&&q.skill==='listening')}
   function approachText(q){
     return isListeningQuestion(q)
-      ? '精听练习：先盲听作答，再逐句对照脚本核对证据句，标出漏听的词、数字与限定词并跟读一遍。'
+      ? '先盲听作答，再逐句对照脚本核对证据句，标出漏听的词、数字与限定词并跟读一遍。'
       : (q.approach||'先定位题干关键词，再回原文找对应证据。');
   }
   function explainText(q){
@@ -1285,7 +1488,20 @@
     return cleaned||(q.evidence?`脚本证据：${q.evidence}`:'对照脚本逐句核对。');
   }
   function feedbackHTML(good,q,given){const evidence=q.evidence?`<br><b>脚本证据：</b>${esc(q.evidence)}`:q.locator?`<br><b>定位：</b>${esc(q.locator.paragraph||'')} ${esc(q.locator.quote||'')}`:'';const summary=(q.set&&q.number===40&&pathState.setSession)?`<br><b>${esc(setSummaryText(skill,q.set,pathState.setSession.results))}</b>`:'';return `<b>${good?'✓ 答对了':'✗ 答错了'}</b> · 正确答案：<b>${esc(answerText(q))}</b>${given&&!good?` · 你的答案：${esc(Array.isArray(given)?given.join(' / '):given)}`:''}<br><span class="approach"><b>${isListeningQuestion(q)?'精听练习':'解题思路'}：</b>${esc(approachText(q))}</span><br>${esc(explainText(q))}${evidence}${summary}<br><span class="next-hint">做完啦，点下方「下一道 →」继续。</span>`;}
-  function checkAnswer(){const q=QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length];const fb=$('#feedback');if(answered){fb.innerHTML=`<b>参考判断：</b>正确答案 <b>${esc(answerText(q))}</b><br><span class="approach"><b>${isListeningQuestion(q)?'精听练习':'解题思路'}：</b>${esc(approachText(q))}</span><br>${esc(explainText(q))}`;fb.className='feedback good';markNextReady();return}if(q.answer!==null&&q.answer!==undefined&&q.answer!==''){const checked=$$('input[name="answer"]:checked');const free=$('#free-response');const given=q.multiple?checked.map(x=>x.value):(checked[0]?checked[0].value:(free?free.value.trim():''));if(!given||(Array.isArray(given)&&!given.length)){notify(q.choices?'先选择一个答案':'先填写你的答案');return}const good=isCorrectAnswer(q,given);if(q.set&&q.number){if(!pathState.setSession||pathState.setSession.skill!==skill||pathState.setSession.set!==q.set)pathState.setSession={skill,set:q.set,results:{},startedAt:new Date().toISOString()};pathState.setSession.results[q.id]=good;}fb.innerHTML=feedbackHTML(good,q,given);fb.className=`feedback ${good?'good':'try'}`;recordAttempt(skill,q.set?'set':'practice',q.title,good?1:0,1,q);if(!good)recordMissed(q,isListeningQuestion(q)?'答错；精听练习：逐句对照脚本核对证据句。':'答错；按解题思路重新定位证据。',{myAnswer:Array.isArray(given)?given.join(' / '):given,correctAnswer:answerText(q),redo:{skill,index:indexes[skill],listenView,listenType}})}else{const value=$('#free-response')?$('#free-response').value.trim():'';if(skill!=='speaking'&&value.length<10){notify('先写几句想法，再查看自检思路');return}fb.innerHTML=`<b>自检思路：</b>${esc(approachText(q))}<br>${esc(explainText(q))}<br><span class="next-hint">点下方「下一道 →」继续。</span>`;fb.className='feedback good';recordAttempt(skill,'practice',q.title,0,0,q)}answered=true;$('#check-answer').textContent='再看解题思路 ↻';markNextReady()}
+  function checkAnswer(){const q=QUESTIONS[skill][indexes[skill]%QUESTIONS[skill].length];const fb=$('#feedback');if(answered){fb.innerHTML=`<b>参考判断：</b>正确答案 <b>${esc(answerText(q))}</b><br><span class="approach"><b>${isListeningQuestion(q)?'精听练习':'解题思路'}：</b>${esc(approachText(q))}</span><br>${esc(explainText(q))}`;fb.className='feedback good';markNextReady();return}if(q.answer!==null&&q.answer!==undefined&&q.answer!==''){const checked=$$('input[name="answer"]:checked');const free=$('#free-response');const given=q.multiple?checked.map(x=>x.value):(checked[0]?checked[0].value:(free?free.value.trim():''));if(!given||(Array.isArray(given)&&!given.length)){notify(q.choices?'先选择一个答案':'先填写你的答案');return}const good=isCorrectAnswer(q,given);if(q.set&&q.number){if(!pathState.setSession||pathState.setSession.skill!==skill||pathState.setSession.set!==q.set)pathState.setSession={skill,set:q.set,results:{},startedAt:new Date().toISOString()};pathState.setSession.results[q.id]=good;}fb.innerHTML=feedbackHTML(good,q,given);fb.className=`feedback ${good?'good':'try'}`;
+      recordAttempt(skill,q.set?'set':'practice',q.title,good?1:0,1,q);
+      markQueueItem(q.id,'done');
+      if(good&&Store&&q.id&&reviewQueue.some(x=>x.id===q.id&&!x.mastered)){
+        const before=reviewQueue.find(x=>x.id===q.id);
+        reviewQueue=Store.resolveReview(reviewQueue,q.id);
+        const after=reviewQueue.find(x=>x.id===q.id);
+        saveLocalArray(REVIEW_KEY,reviewQueue);persist();
+        fb.innerHTML+=`<br><span class="next-hint">${after&&after.mastered?'错题重做答对，已掌握销账。':`错题重做答对，已销账推进：下次复习 ${after?new Date(after.nextReviewAt).toLocaleDateString('zh-CN'):''}（原错 ${before?before.errorCount||1:1} 次）。`}</span>`;
+        renderStudyTools();renderHome();renderReminders();
+      }
+      if(!good){recordMissed(q,isListeningQuestion(q)?'答错；精听练习：逐句对照脚本核对证据句。':'答错；按解题思路重新定位证据。',{myAnswer:Array.isArray(given)?given.join(' / '):given,correctAnswer:answerText(q),redo:{skill,index:indexes[skill],listenView,listenType}});
+        const seedCount=((vocabState&&vocabState.seeds)||[]).length;
+        if(seedCount)fb.innerHTML+=`<br><span class="next-hint">本题生词已加入单词复习（待入 ${seedCount} 个），打开单词页自动进错词本。</span>`;}}else{const value=$('#free-response')?$('#free-response').value.trim():'';if(skill!=='speaking'&&value.length<10){notify('先写几句想法，再查看自检思路');return}fb.innerHTML=`<b>自检思路：</b>${esc(approachText(q))}<br>${esc(explainText(q))}<br><span class="next-hint">点下方「下一道 →」继续。</span>`;fb.className='feedback good';recordAttempt(skill,'practice',q.title,0,0,q)}answered=true;$('#check-answer').textContent='再看解题思路 ↻';markNextReady()}
 
   let activeRecognition=null;
   /* v0.1.7 speaking: local grammar engine + optional on-device Whisper (@Sam) */

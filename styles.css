@@ -120,3 +120,29 @@ button,.button,.text-button,.nav-item,.skill-tab,.choice,summary{min-height:var(
   .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
   .install-button{bottom:calc(78px + env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right))}
 }
+
+/* v0.5.0 core loop: daily queue + milestone gap (@Sam) */
+.core-queue,.milestone-gap{margin:16px 0;padding:16px;border:1px solid #d8e2cc;border-radius:16px;background:#f7faf1}
+.core-queue-head,.milestone-gap-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.core-queue-head h4{margin:2px 0 6px;font-size:18px}
+.core-queue-head p{margin:0;color:var(--muted);font-size:13px}
+.core-queue-actions{display:flex;gap:8px;flex-wrap:wrap}
+.core-queue-bar{height:8px;border-radius:99px;background:#e3ead6;overflow:hidden;margin:12px 0}
+.core-queue-bar i{display:block;height:100%;background:#5b8c3e;border-radius:99px;transition:width .3s}
+.core-queue-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.core-queue-list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;background:#fff;border:1px solid #e3ead6;border-radius:12px;font-size:13px}
+.core-queue-list li.done{opacity:.62}
+.core-queue-list small{color:var(--muted);flex:1 1 220px}
+.core-queue-source{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef5e4;color:#3d5a2a;white-space:nowrap}
+.core-queue-source.source-review{background:#fdecec;color:#8a2f2f}
+.core-queue-source.source-weak{background:#fff3d6;color:#7a5a12}
+.core-queue-source.source-vocab{background:#e8eefc;color:#2f4a8a}
+.core-queue-title{font-weight:600}
+.core-queue-done{color:#5b8c3e;font-weight:700}
+.milestone-skill-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.milestone-skill-grid article{background:#fff;border:1px solid #e3ead6;border-radius:12px;padding:10px}
+.milestone-skill-grid span,.milestone-skill-grid small{color:var(--muted);font-size:12px;display:block}
+.milestone-skill-grid strong{font-size:17px}
+.milestone-skill-grid .core-queue-bar{margin:8px 0 0}
+.mastery-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+@media(max-width:700px){.core-queue-actions .button{flex:1}.core-queue-list li{align-items:flex-start}}

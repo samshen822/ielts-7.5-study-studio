@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="雅思 7.5">
   <meta name="description" content="一款本地运行、无需账号和付费 API 的雅思 7.5 备考训练工具。">
   <meta name="author" content="@Sam">
-  <meta name="version" content="0.4.0">
+  <meta name="version" content="0.5.0">
   <title>向 7.5 进发 · IELTS Prep</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
@@ -30,7 +30,7 @@
         <button class="nav-item" data-page="progress"><span>↗</span> 学习记录</button>
       </nav>
       <div class="sidebar-note"><div class="note-icon">✦</div><strong>稳扎稳打，持续进步</strong><p>每天一点有效练习，让目标分数更近一步。</p></div>
-      <div class="sidebar-foot">v0.4.0 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
+      <div class="sidebar-foot">v0.5.0 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
     </aside>
 
     <main class="main">
@@ -130,17 +130,18 @@
         <section id="study-tools" class="study-tools-section" aria-label="本地错题复盘和词汇卡"></section>
         <p class="disclaimer">本工具用于自主备考与练习管理，不提供官方评分。自评与练习成绩不等于 IELTS 考试成绩。</p>
       </section>
-      <footer class="footer">IELTS 7.5 Study Studio v0.4.0 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
+      <footer class="footer">IELTS 7.5 Study Studio v0.5.0 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <button class="button button-accent install-button" id="install-app" type="button" hidden>安装应用 ↓</button>
-  <!-- 首屏只同步加载 storage.js + app.js。题库约 3 MB 不再首屏同步加载：
+  <!-- 首屏只同步加载 storage.js + core-loop.js + app.js。题库约 3 MB 不再首屏同步加载：
        app.js 懒加载器须在进入练习/题库页（或空闲预取）时按此顺序动态加载
        bank-listening.js、bank-reading.js、bank-writing-speaking.js、
        bank-foundation.js、bank-path.js，全部就绪后再建题库目录/渲染，
        并处理加载中与离线未缓存的失败提示。单词分片由 vocab.js 按需加载。 -->
   <script src="storage.js"></script>
+  <script src="core-loop.js"></script>
   <script src="app.js"></script>
   <script>
     /* PWA: register + update prompt + on-demand offline pack (@Sam).
