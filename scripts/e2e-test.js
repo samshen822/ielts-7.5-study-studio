@@ -245,7 +245,12 @@ async function run() {
   await vocabPage.locator('[data-vocab-step="3"]').getByRole('button',{name:'检查',exact:true}).click();
   await waitUntil(page,async()=>/答对了|答错了/.test(await text(vocabPage.locator('#vocab-cloze-feedback'))),'例句填空给出判断反馈');
   await vocabPage.locator('[data-vocab-step="3"]').getByRole('button',{name:'下一步：熟悉度 →',exact:true}).click();
-  await vocabPage.locator('[data-vocab-step="4"]').getByRole('button',{name:'认识',exact:true}).click();
+  await waitUntil(page,async()=>await vocabPage.locator('[data-vocab-step="4"]').isVisible(),'熟悉度步骤显示');
+  // Rate buttons append the next-review interval in a <small>, so their
+  // accessible name is e.g. “认识3 天后复习”, not exactly “认识”.
+  const vocabRateKnown=vocabPage.locator('[data-vocab-step="4"] #vocab-rate-2');
+  check((await text(vocabRateKnown)).trim().startsWith('认识'),'熟悉度「认识」按钮显示复习间隔');
+  await vocabRateKnown.click();
   await waitUntil(page,()=>page.evaluate(()=>{try{const s=JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}');return s.vocab&&Object.keys(s.vocab.cards||{}).length>=1}catch{return false}}),'熟悉度评分后 SRS 状态落库');
   await waitUntil(page,async()=>(await text(vocabPage.locator('#vocab-phrase-list'))).includes('‿'),'短句列表显示连读标记');
   const firstVocabPhrase=vocabPage.locator('#vocab-phrase-list .vocab-phrase').first();
