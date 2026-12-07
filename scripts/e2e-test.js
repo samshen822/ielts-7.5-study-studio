@@ -188,7 +188,8 @@ async function run() {
   const draftPath=path.join('/tmp',`ielts-e2e-drafts-${process.pid}.txt`);await draftDownload.saveAs(draftPath);check(fs.readFileSync(draftPath,'utf8').includes(draft),'导出文件包含写作草稿');fs.unlinkSync(draftPath);
   await page.locator('#writing-track').selectOption('general');
   await waitText(page,'#writing-tools','General Training Task 1','General Training Task 1 書信任务可切换');
-  await waitText(page,'.writing-prompt','You recently moved','General Training 提示文本正确');
+  await waitText(page,'.writing-prompt','You are studying at a language school, but your work schedule has changed','General Training 提示文本正确');
+  await waitText(page,'.writing-prompt','ask to move to an evening class','General Training 提示要点完整');
   await page.locator('[data-writing-task="task2"]').first().click();
   await waitText(page,'#writing-tools','250 词','General Training Task 2 仍提供字数提示');
   await page.reload();await waitStorageReady(page);await page.getByRole('button',{name:/练习中心/}).first().click();await page.getByRole('button',{name:/写作 Writing/}).first().click();
