@@ -71,7 +71,7 @@
 
 ## v0.1.5 更新
 
-- 测试失败 annotation 改为单条多行：`scripts/run-tests.js` 失败时只发 1 条 `::error::`（`%0A` 编码换行），包含失败步名、输出中的 FAIL/Error 行与最后 15 行，总长约 4000 字符内、超长截断中间。避免 GitHub 每步 annotation 上限 10 条把 FAIL 行截掉。
+- 测试失败 annotation 改为单条多行：`scripts/run-tests.js` 失败时只发 1 条 `::error::`（`%0A` 编码换行），包含失败步名、去重后的关键行（FAIL/Error、Playwright locator/waiting-for/not-enabled/strict-mode/timeout/堆栈帧，重复行带计数）与去重尾部，避免重试刷屏把定位器挤掉，总长约 4000 字符内、超长截断中间。避免 GitHub 每步 annotation 上限 10 条把 FAIL 行截掉。
 
 ## v0.1.4 更新
 

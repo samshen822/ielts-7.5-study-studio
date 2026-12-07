@@ -1,8 +1,11 @@
 'use strict';
 /* v0.5.0 test runner (@Sam): run each test step sequentially with live output.
    On failure, emit ONE GitHub Actions ::error:: annotation (multi-line via
-   %0A) with the step name, FAIL/Error lines and the last 15 output lines,
-   so the failure tail is visible on the run page without opening
+   %0A) with the step name, deduplicated key lines (FAIL/Error, Playwright
+   locator / waiting-for / not-enabled / strict-mode / timeout / stack
+   frames, with repeat counts) and a short deduplicated tail, so the
+   failing locator survives Playwright retry spam on the run page without
+   opening
    (login-gated) job logs. One annotation only: GitHub caps annotations
    per step at 10, so per-line annotations get truncated before the FAIL
    line. Exits non-zero on any failure. */
@@ -40,27 +43,47 @@ function escapeAnnotation(text) {
 
 const ANNOTATION_LIMIT = 4000;
 
-function failureAnnotation(name, code, lines) {
-  const failLines = lines.filter((line) => /FAIL|Error/.test(line));
-  const message = [
-    `test step failed: ${name} (exit ${code})`,
-    '--- FAIL/Error lines ---',
-    ...(failLines.length ? failLines : ['(none)']),
-    '--- last 15 lines ---',
-    ...lines.slice(-15),
-  ].join('\n');
-  let text = message;
-  let encoded = escapeAnnotation(text);
-  while (encoded.length > ANNOTATION_LIMIT) {
-    // Truncate the middle of the plain text (keeps header + FAIL lines at
-    // the head and the output tail at the end), then re-check encoded size.
-    const excess = encoded.length - ANNOTATION_LIMIT;
-    const marker = '\n... [truncated middle] ...\n';
-    const keep = Math.max(0, text.length - excess - marker.length);
-    text = text.slice(0, Math.floor(keep / 2)) + marker + text.slice(text.length - Math.ceil(keep / 2));
-    encoded = escapeAnnotation(text);
+const KEY_LINE_RE = /FAIL|Error|locator\.|waiting for locator|element is not|strict mode violation|Timeout \d+ms exceeded|Call log:|resolved to \d+ elements?|getByRole|getByLabel|getByText|^\s*at .*scripts\//;
+
+function dedupeLines(lines) {
+  const seen = new Map();
+  for (const raw of lines) {
+    const line = String(raw).slice(0, 300);
+    if (!line.trim()) continue;
+    seen.set(line, (seen.get(line) || 0) + 1);
   }
-  return `::error::${encoded}`;
+  return [...seen.entries()].map(([line, count]) => (count > 1 ? `${line} (x${count})` : line));
+}
+
+function failureAnnotation(name, code, lines) {
+  let keyLines = dedupeLines(lines.filter((line) => KEY_LINE_RE.test(line)));
+  if (keyLines.length > 40) {
+    keyLines = [...keyLines.slice(0, 12), `... [${keyLines.length - 40} key lines omitted] ...`, ...keyLines.slice(-27)];
+  }
+  let tailLines = dedupeLines(lines.slice(-60)).slice(-8);
+  const build = () => [
+    `test step failed: ${name} (exit ${code})`,
+    '--- key lines (FAIL/Error/locator, deduplicated) ---',
+    ...(keyLines.length ? keyLines : ['(none)']),
+    '--- tail (deduplicated) ---',
+    ...(tailLines.length ? tailLines : ['(none)']),
+  ].join('\n');
+  let text = build();
+  // Shed tail first, then middle key lines; never shed the header or the
+  // first key lines (where the locator / FAIL line lives).
+  while (escapeAnnotation(text).length > ANNOTATION_LIMIT && tailLines.length) {
+    tailLines = tailLines.slice(1);
+    text = build();
+  }
+  while (escapeAnnotation(text).length > ANNOTATION_LIMIT && keyLines.length > 6) {
+    keyLines.splice(Math.floor(keyLines.length / 2), 1);
+    text = build();
+  }
+  if (escapeAnnotation(text).length > ANNOTATION_LIMIT) {
+    text = text.slice(0, ANNOTATION_LIMIT - 20) + '\n... [truncated]';
+    while (escapeAnnotation(text).length > ANNOTATION_LIMIT) text = text.slice(0, -50);
+  }
+  return `::error::${escapeAnnotation(text)}`;
 }
 
 function runStep([name, args]) {
@@ -89,7 +112,7 @@ function runStep([name, args]) {
   });
 }
 
-(async () => {
+if (require.main === module) (async () => {
   for (const step of steps) {
     const { name, code, lines } = await runStep(step);
     if (code !== 0) {
@@ -101,3 +124,5 @@ function runStep([name, args]) {
   }
   console.log('\nAll test steps passed.');
 })();
+
+module.exports = { failureAnnotation };

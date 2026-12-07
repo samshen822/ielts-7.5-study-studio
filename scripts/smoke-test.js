@@ -43,6 +43,7 @@ const checks=[
  ['v0.2.0 52周路径与完整题库入口',html.includes('id="page-bank"')&&html.includes('52周题库')&&html.includes('480 题')&&html.includes('1,560')&&app.includes('function renderBank')&&app.includes('function renderPath')&&app.includes('function renderDiagnostic')],
  ['v0.2.0 题库筛选/套题/Band估算',html.includes('id="bank-skill"')&&html.includes('id="start-listening-set"')&&app.includes('function rawToBand')&&app.includes('function openBankQuestion')&&app.includes('本套汇总')],
  ['v0.2.0 题库校验脚本',fs.existsSync(path.join(root,'scripts/question-bank-test.js'))],
+ ['失败annotation保留locator关键行并去重重试刷屏',(()=>{try{const {failureAnnotation}=require('./run-tests.js');const lines=['PASS x',"locator.click: Timeout 30000ms exceeded.","Call log:","  - waiting for locator('#listen-type-check')",...Array(57).fill('  - element is not enabled'),'    at run (/x/scripts/e2e-test.js:151:1)'];const a=failureAnnotation('e2e-test',1,lines);return a.includes(encodeURIComponent('#listen-type-check').replace(/%23/g,'#'))&&a.includes('element is not enabled (x57)')&&a.includes('e2e-test.js:151')&&a.length<=4010}catch{return false}})()],
  ['v0.5.0 单词页/词库/短句连读入口',html.includes('data-page="vocab"')&&html.includes('id="page-vocab"')&&html.includes('vocab.css')&&app.includes('renderVocabPage')&&app.includes('vocab-manifest.js')&&fs.existsSync(path.join(root,'vocab.js'))&&fs.existsSync(path.join(root,'vocab-phrases.js'))&&fs.existsSync(path.join(root,'scripts/vocab-bank-test.js'))&&fs.existsSync(path.join(root,'THIRD_PARTY_NOTICES.md'))],
 ];
 let failed=false;

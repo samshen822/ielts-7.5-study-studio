@@ -148,7 +148,9 @@ async function run() {
   await page.locator('#listen-mode-select').selectOption('types');
   await waitUntil(page,async()=>await page.locator('#listen-type-select option').count()===7,'结构化听力包含Section1-4七类原创题型');await waitText(page,'#audio-tools','剑桥雅思风格原创练习，非真题','结构化听力标注原创非真题');
   await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').first().click();await waitText(page,'#listen-type-feedback','答对了','结构化听力选择题可以核对并显示解释');await waitText(page,'#listen-type-feedback','精听练习','结构化听力答后显示精听练习');
-  await page.locator('input[name="listen-type-answer"]').nth(1).check();await page.locator('#listen-type-check').first().click();
+  // Idempotency: after checking, the button disables itself as 已核对, so a
+  // second click would hang on "element is not enabled" — assert instead.
+  await waitUntil(page,async()=>await page.locator('#listen-type-check').first().isDisabled()&&(await text(page.locator('#listen-type-check').first()))==='已核对','结构化听力核对后按钮禁用防重复计数');
   await page.locator('#listen-type-select').selectOption('notes');await page.locator('#listen-type-free').first().fill('gloves');await page.locator('#listen-type-check').first().click();
   await waitText(page,'#listen-type-feedback','答对了','结构化听力笔记填空可即时核对');
 
