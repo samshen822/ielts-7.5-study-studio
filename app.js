@@ -187,7 +187,9 @@
     : {sessions:[], plan:DEFAULT_PLAN, doneDays:[], selectedMonth:1};
   let reviewQueue = bootState ? bootState.reviewQueue : [];
   let vocabDeck = bootState ? bootState.vocabDeck : [];
-  if(bootState){ pathState=bootState.path||pathState; attempts=bootState.attempts; cambridgeState=bootState.cambridge; writingDrafts=bootState.writing.drafts; goals=bootState.goals; reminders=bootState.reminders; }
+  let vocabState = bootState ? (bootState.vocab || {cards:{},daily:{},streak:0,lastStudyDate:'',settings:{newPerDay:22}}) : {cards:{},daily:{},streak:0,lastStudyDate:'',settings:{newPerDay:22}};
+  const vocabHostState = {vocab:vocabState};
+  if(bootState){ vocabState=bootState.vocab||vocabState; pathState=bootState.path||pathState; attempts=bootState.attempts; cambridgeState=bootState.cambridge; writingDrafts=bootState.writing.drafts; goals=bootState.goals; reminders=bootState.reminders; }
   let listenType = bootState ? bootState.position.listenType : 'choice';
   let skill = bootState ? bootState.position.skill : 'reading';
   let indexes = bootState ? {reading:0,listening:0,writing:0,speaking:0,foundation:0,...bootState.position.indexes} : {reading:0,listening:0,writing:0,speaking:0,foundation:0};
@@ -200,7 +202,7 @@
   function collectState(){
     return {schemaVersion:1,
       plan:{selectedMonth:state.selectedMonth, plan:state.plan, doneDays:state.doneDays},
-      sessions:state.sessions, attempts, reviewQueue, vocabDeck,
+      sessions:state.sessions, attempts, reviewQueue, vocabDeck, vocab:vocabState,
       cambridge:cambridgeState,
       writing:{track:writingTrack, view:writingView, drafts:writingDrafts},
       position:{skill, indexes, listenView, listenType},
@@ -209,7 +211,7 @@
   }
   function applyUnified(u){
     state={sessions:u.sessions, plan:u.plan.plan.length?u.plan.plan:monthWeekPlan(u.plan.selectedMonth), doneDays:u.plan.doneDays, selectedMonth:u.plan.selectedMonth};
-    reviewQueue=u.reviewQueue; vocabDeck=u.vocabDeck; attempts=u.attempts;
+    reviewQueue=u.reviewQueue; vocabDeck=u.vocabDeck; vocabState=u.vocab||vocabState; vocabHostState.vocab=vocabState; attempts=u.attempts;
     cambridgeState=u.cambridge; writingDrafts=u.writing.drafts; goals=u.goals; reminders=u.reminders; pathState=u.path||pathState;
     skill=u.position.skill; indexes={reading:0,listening:0,writing:0,speaking:0,foundation:0,...u.position.indexes}; listenView=u.position.listenView; listenType=u.position.listenType;
     writingTrack=u.writing.track; writingView=u.writing.view;
@@ -326,7 +328,36 @@
   function notify(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
   function dateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
   function parseDate(key){const [y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d)}
-  function showPage(page){if(page!=='practice'&&activeRecognition)stopSpeechPractice();$$('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${page}`));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const names={home:'学习总览',plan:'学习计划',practice:'练习中心',bank:'52周题库',progress:'练习记录'};$('#page-title').textContent=names[page]||names.home;window.scrollTo({top:0,behavior:'smooth'});if(page==='progress')renderProgress();if(page==='plan')renderPlan();if(page==='home')renderHome();if(page==='bank'){renderDiagnostic();renderPath();renderBank()}renderReminders()}
+
+  /* v0.3.0 vocabulary module: lazy-load lexicon shards only on the vocab page (@Sam) */
+  let vocabLoadPromise=null;
+  function loadScriptOnce(src){
+    return new Promise((resolve,reject)=>{
+      if(document.querySelector(`script[src="${src}"]`)){resolve();return;}
+      const el=document.createElement('script');el.src=src;el.onload=resolve;el.onerror=()=>reject(new Error(`加载失败：${src}`));document.head.appendChild(el);
+    });
+  }
+  function renderVocabPage(){
+    const root=$('#vocab-root'); if(!root)return;
+    window.IELTSVocabHost={
+      getState:()=>vocabHostState,
+      saveState:(next)=>{ if(next&&next.vocab)vocabState=next.vocab; else if(next&&next.cards)vocabState=next; vocabHostState.vocab=vocabState; persist(); },
+      speak:(text,rate)=>speakText(text,{rate:rate||0.9}),
+      notify,
+    };
+    if(window.IELTSVocab){window.IELTSVocab.mount(root);return;}
+    if(!vocabLoadPromise){
+      root.innerHTML='<p class="muted">正在加载 8,008 词库与短句连读…</p>';
+      vocabLoadPromise=(async()=>{
+        await loadScriptOnce('vocab-manifest.js');
+        await loadScriptOnce('vocab-phrases.js');
+        await loadScriptOnce('vocab.js');
+      })();
+    }
+    vocabLoadPromise.then(()=>{if(window.IELTSVocab)window.IELTSVocab.mount(root);})
+      .catch(err=>{root.innerHTML=`<p class="muted">单词模块加载失败：${esc(err.message)}。请刷新重试。</p>`;vocabLoadPromise=null;});
+  }
+  function showPage(page){if(page!=='practice'&&activeRecognition)stopSpeechPractice();$$('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${page}`));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const names={home:'学习总览',plan:'学习计划',practice:'练习中心',bank:'52周题库',vocab:'单词',progress:'练习记录'};$('#page-title').textContent=names[page]||names.home;window.scrollTo({top:0,behavior:'smooth'});if(page==='progress')renderProgress();if(page==='plan')renderPlan();if(page==='home')renderHome();if(page==='bank'){renderDiagnostic();renderPath();renderBank()}if(page==='vocab')renderVocabPage();renderReminders()}
   function skillKeyName(key){return SKILLS[key]?.name||key}
   function weekStart(date=new Date()){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());const weekday=(d.getDay()+6)%7;d.setDate(d.getDate()-weekday);return d}
   function currentStreak(){const unique=[...new Set(state.sessions.map(s=>s.date))].sort().reverse();if(!unique.length)return 0;const today=dateKey(),yesterday=dateKey(new Date(Date.now()-86400000));if(unique[0]!==today&&unique[0]!==yesterday)return 0;let count=0,expected=parseDate(unique[0]);for(const key of unique){if(dateKey(expected)!==key)break;count++;expected.setDate(expected.getDate()-1)}return count}
@@ -748,7 +779,7 @@
         }
         const u=new Utter(sentences[index++]);
         u.lang=voice?voice.lang:'en-GB';if(voice)u.voice=voice;
-        u.rate=ttsRate;u.volume=1;u.pitch=1;
+        u.rate=(opts&&opts.rate)||ttsRate;u.volume=1;u.pitch=1;
         u.onstart=()=>{started=true;clearTimeout(watchdog);};
         u.onend=()=>next();
         u.onerror=event=>{

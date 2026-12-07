@@ -52,7 +52,7 @@ async function run() {
   await page.goto(baseURL,{waitUntil:'domcontentloaded'});
   await waitStorageReady(page);
   await waitVisible(page,'#page-home','首页首次加载且无空白页面');
-  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.2.0')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.2.0 且数据库状态不卡住');
+  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.3.0')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.3.0 且数据库状态不卡住');
   await waitVisible(page,'#home-due-wrong','首页突出到期错题数');
   await waitUntil(page,async()=>await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
   await waitText(page,'#band-score-result','Overall 7.5','显示默认 Overall 分数演算');
@@ -125,7 +125,7 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
-  check(backup.version==='0.2.0'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.2.0 完整备份含版本/作者/校验和/答题尝试');
+  check(backup.version==='0.3.0'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.3.0 完整备份含版本/作者/校验和/答题尝试');
   await waitText(page,'#page-progress [data-storage-status]','IndexedDB','页面显示 IndexedDB 落库状态与最后保存时间');
   await waitUntil(page,()=>page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
   await waitUntil(page,async()=>{const t=await text(page.locator('#analytics').first());return t.includes('总览统计')&&t.includes('练习热力图')&&t.includes('成就与目标')},'学习记录页含总览统计/热力图/成就目标');
@@ -221,6 +221,36 @@ async function run() {
   await waitText(page,'#history-list','E2E记录备注','练习记录出现在历史页面');
   page.once('dialog',dialog=>dialog.accept());await page.locator('#clear-history').first().click();
   await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-prep-studio-v1')||'{}').sessions?.length===0}catch{return false}}),'清空记录确认后清除练习记录');
+
+
+  await page.getByRole('button',{name:/单词/}).first().click();
+  await waitVisible(page,'#page-vocab','单词页面可打开');
+  await waitUntil(page,async()=>await page.locator('#vocab-flashcard .vocab-card-word').count()===1,'今日学习闪卡加载词库',15000);
+  await waitText(page,'#vocab-today-new','22','今日新词显示每天22词');
+  const vocabWord=(await text(page.locator('#vocab-flashcard .vocab-card-word').first())).trim();
+  check(!!vocabWord,'闪卡显示今日单词');
+  await page.locator('#vocab-flip').click();
+  await waitText(page,'#vocab-flashcard','记忆钩子','闪卡翻面显示释义与记忆钩子');
+  await page.locator('[data-vocab-next="1"]').click();
+  await waitUntil(page,async()=>await page.locator('#vocab-choice-list .vocab-choice').count()===4,'四选一选义显示四个选项');
+  await page.locator('#vocab-choice-list .vocab-choice').first().click();
+  await waitUntil(page,async()=>/答对了|答错了/.test(await text(page.locator('#vocab-choice-feedback').first())),'选义给出判断反馈');
+  await page.locator('[data-vocab-next="2"]').click();
+  await page.locator('#vocab-spelling-input').fill(vocabWord);
+  await page.locator('#vocab-spelling-check').click();
+  await waitText(page,'#vocab-spelling-feedback','答对了','听写拼写可判对');
+  await page.locator('[data-vocab-next="3"]').click();
+  await page.locator('#vocab-cloze-input').fill(vocabWord);
+  await page.locator('#vocab-cloze-check').click();
+  await waitUntil(page,async()=>/答对了|答错了/.test(await text(page.locator('#vocab-cloze-feedback').first())),'例句填空给出判断反馈');
+  await page.locator('[data-vocab-next="4"]').click();
+  await page.locator('#vocab-rate-2').click();
+  await waitUntil(page,()=>page.evaluate(()=>{try{const s=JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}');return s.vocab&&Object.keys(s.vocab.cards||{}).length>=1}catch{return false}}),'熟悉度评分后 SRS 状态落库');
+  await waitUntil(page,async()=>(await text(page.locator('#vocab-phrase-list').first())).includes('‿'),'短句列表显示连读标记');
+  check(await page.locator('[data-vocab-phrase-speak]').count()>=2,'连读短句含慢速与常速播放按钮');
+  await page.locator('[data-vocab-phrase-speak]').first().click();
+  await page.locator('#vocab-search').fill(vocabWord);
+  await waitUntil(page,async()=>(await text(page.locator('#vocab-list').first())).toLowerCase().includes(vocabWord.toLowerCase()),'单词搜索可找到当前词');
 
   const manifestResponse=await page.request.get(`${baseURL}/manifest.webmanifest`);const manifest=await manifestResponse.json();check(manifestResponse.ok()&&manifest.name.includes('IELTS'),'PWA manifest可读取');
   check(manifest.icons.length>=2,'manifest声明多尺寸应用图标');

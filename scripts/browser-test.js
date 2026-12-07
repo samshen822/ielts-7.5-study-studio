@@ -125,3 +125,5 @@ get('next-question').click();
 assert(get('question-count').textContent.includes('第 2/40 题'),'套题下一道连续推进');
 skills.find(x=>x.dataset.skill==='foundation').click();
 assert(get('question-meta').textContent.includes('基础训练'),'基础训练可进入练习');
+
+assert(app.includes('renderVocabPage')&&app.includes('vocab:vocabState')&&app.includes('IELTSVocabHost'),'v0.3.0 单词模块接入统一状态与懒加载');

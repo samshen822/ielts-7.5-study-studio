@@ -15,13 +15,13 @@ const checks=[
  ['四项能力各有练习内容', ['reading','listening','writing','speaking'].every(k=>app.includes(`${k}:[`))&&app.includes('QUESTIONS.foundation')],
  ['每周包含七天学习计划', (app.match(/day:'[一二三四五六日]'/g)||[]).length===7],
  ['练习记录本地读写与 JSON 导出',app.includes('ielts-prep-backup.json')&&app.includes('Store.makeBackup')&&app.includes('Store.parseBackup')],
- ['v0.2.0 IndexedDB 落库与作者标注',html.includes('src="storage.js"')&&html.includes('@Sam')&&html.includes('v0.2.0')&&fs.readFileSync(path.join(root,'storage.js'),'utf8').includes('indexedDB')&&JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version==='0.2.0'],
+ ['v0.3.0 IndexedDB 落库与作者标注',html.includes('src="storage.js"')&&html.includes('@Sam')&&html.includes('v0.3.0')&&fs.readFileSync(path.join(root,'storage.js'),'utf8').includes('indexedDB')&&JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version==='0.3.0'],
  ['听力支持本机语音朗读和延迟展开原文',app.includes('SpeechSynthesisUtterance')&&app.includes('transcript-details')&&html.includes('id="audio-tools"')],
  ['v0.2.0 听力解锁/口语录音回放',app.includes('test-audio')&&app.includes('pickEnglishVoice')&&app.includes('splitSentences')&&app.includes('MediaRecorder')&&app.includes('getUserMedia')&&app.includes('speech-playback')&&app.includes('本站不提供音频')],
  ['含自动 Pages 部署工作流',fs.existsSync(path.join(root,'.github/workflows/deploy.yml'))],
  ['写作提供 Academic/GT Task 1、Task 2、最低字数与计时草稿',app.includes('const WRITING_TASKS')&&all.includes('Writing Task 1')&&all.includes('GT 书信')&&all.includes('minWords": 250')&&app.includes('wireWritingTimer')&&html.includes('id=\"writing-tools\"')],
  ['听力提供 Cambridge 答题卡、题号核对与四部分结构',app.includes('const CAMBRIDGE_SECTIONS')&&app.includes('function checkListeningKey')&&app.includes('答案留存在本机浏览器')&&html.includes('Cambridge IELTS')],
- ['含可离线缓存的 PWA 服务工作线程',fs.existsSync(path.join(root,'service-worker.js'))&&html.includes('navigator.serviceWorker.register')&&html.includes('rel="manifest"')&&fs.existsSync(path.join(root,'scripts/pwa-test.js'))&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('no-store')&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('ielts-prep-static-v19')],
+ ['含可离线缓存的 PWA 服务工作线程',fs.existsSync(path.join(root,'service-worker.js'))&&html.includes('navigator.serviceWorker.register')&&html.includes('rel="manifest"')&&fs.existsSync(path.join(root,'scripts/pwa-test.js'))&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('no-store')&&fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('ielts-prep-static-v20')],
  ['含跨平台 PWA 图标元数据',fs.existsSync(path.join(root,'icons/icon-192.svg'))&&fs.existsSync(path.join(root,'icons/icon-512.svg'))&&(html.match(/rel=\"apple-touch-icon\"/g)||[]).length===1],
  ['口语包含转写及非官方启发式反馈',app.includes('SpeechRecognition')&&app.includes('analyseSpeaking')&&app.includes('GRAMMAR_RULES')&&app.includes("type:'speaking'")],
  ['v0.2.0 本地AI转写/语法评价/解题思路/下一道',app.includes('speech-transcribe')&&app.includes('Xenova/whisper-tiny.en')&&app.includes('transcribeLocally')&&app.includes('语法分')&&app.includes('Band 参考')&&app.includes('解题思路')&&app.includes('下一道 →')&&app.includes('speech-save-review')],
@@ -40,6 +40,7 @@ const checks=[
  ['v0.2.0 52周路径与完整题库入口',html.includes('id="page-bank"')&&html.includes('52周题库')&&html.includes('480 题')&&html.includes('1,560')&&app.includes('function renderBank')&&app.includes('function renderPath')&&app.includes('function renderDiagnostic')],
  ['v0.2.0 题库筛选/套题/Band估算',html.includes('id="bank-skill"')&&html.includes('id="start-listening-set"')&&app.includes('function rawToBand')&&app.includes('function openBankQuestion')&&app.includes('本套汇总')],
  ['v0.2.0 题库校验脚本',fs.existsSync(path.join(root,'scripts/question-bank-test.js'))],
+ ['v0.3.0 单词页/词库/短句连读入口',html.includes('data-page="vocab"')&&html.includes('id="page-vocab"')&&html.includes('vocab.css')&&app.includes('renderVocabPage')&&app.includes('vocab-manifest.js')&&fs.existsSync(path.join(root,'vocab.js'))&&fs.existsSync(path.join(root,'vocab-phrases.js'))&&fs.existsSync(path.join(root,'scripts/vocab-bank-test.js'))&&fs.existsSync(path.join(root,'THIRD_PARTY_NOTICES.md'))],
 ];
 let failed=false;
 for(const [name,ok] of checks){console.log(`${ok?'PASS':'FAIL'} ${name}`);if(!ok)failed=true}

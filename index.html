@@ -9,12 +9,13 @@
   <meta name="apple-mobile-web-app-title" content="雅思 7.5">
   <meta name="description" content="一款本地运行、无需账号和付费 API 的雅思 7.5 备考训练工具。">
   <meta name="author" content="@Sam">
-  <meta name="version" content="0.2.0">
+  <meta name="version" content="0.3.0">
   <title>向 7.5 进发 · IELTS Prep</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.svg">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vocab.css">
 </head>
 <body>
   <div class="shell">
@@ -25,10 +26,11 @@
         <button class="nav-item" data-page="plan"><span>▦</span> 学习计划</button>
         <button class="nav-item" data-page="practice"><span>✎</span> 练习中心</button>
         <button class="nav-item" data-page="bank"><span>▦</span> 52周题库</button>
+        <button class="nav-item" data-page="vocab"><span>字</span> 单词</button>
         <button class="nav-item" data-page="progress"><span>↗</span> 学习记录</button>
       </nav>
       <div class="sidebar-note"><div class="note-icon">✦</div><strong>稳扎稳打，持续进步</strong><p>每天一点有效练习，让目标分数更近一步。</p></div>
-      <div class="sidebar-foot">v0.2.0 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
+      <div class="sidebar-foot">v0.3.0 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
     </aside>
 
     <main class="main">
@@ -106,6 +108,11 @@
         </section>
       </section>
 
+      <section class="page" id="page-vocab">
+        <div class="intro-row"><div><span class="eyebrow">VOCABULARY · 8,008 WORDS</span><h2>单词 · 短句 · 连读</h2><p>8,008 个雅思相关词条按 52 周编排，每天 22 个新词；闪卡、四选一、听写、例句填空与间隔复习，简单好记。另有短句与连读跟读训练。</p></div><span class="practice-tag">每天 22 词</span></div>
+        <div id="vocab-root"><p class="muted">打开单词页后按需加载词库…</p></div>
+      </section>
+
       <section class="page" id="page-progress">
         <div class="intro-row"><div><span class="eyebrow">YOUR CONSISTENCY</span><h2>练习记录</h2><p>关注投入与习惯，分数评估请以正式模考为准。</p><p class="storage-status" data-storage-status>本地数据库连接中（超时自动降级）…</p></div><div class="backup-actions"><button class="button button-outline" id="export-data">导出完整备份</button><label class="button button-outline import-label">导入恢复<input type="file" id="import-data-file" accept="application/json,.json" hidden></label></div></div>
         <section id="reminder-center" class="panel reminder-center" aria-label="提醒中心与设置"></section>
@@ -121,7 +128,7 @@
         <section id="study-tools" class="study-tools-section" aria-label="本地错题复盘和词汇卡"></section>
         <p class="disclaimer">本工具用于自主备考与练习管理，不提供官方评分。自评与练习成绩不等于 IELTS 考试成绩。</p>
       </section>
-      <footer class="footer">IELTS 7.5 Study Studio v0.2.0 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
+      <footer class="footer">IELTS 7.5 Study Studio v0.3.0 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

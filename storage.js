@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.2.0 — local persistence layer (author: @Sam).
+ * IELTS 7.5 Study Studio v0.3.0 — local persistence layer (author: @Sam).
  * IndexedDB is the primary store; localStorage is a synchronous cache /
  * fallback and the migration source for pre-v0.1 data. No network access.
  * Product ideas (overview stats, record filters, heatmap/trend, wrong-answer
@@ -8,13 +8,16 @@
  * no code, question sources, word lists or assets were copied from it.
  */
 (function (global) {
-  const APP_VERSION = '0.2.0';
+  const APP_VERSION = '0.3.0';
   const SCHEMA_VERSION = 1;
   const DB_NAME = 'ielts-7.5-study-studio';
   const DB_VERSION = 1;
   const STORE_NAME = 'kv';
   const STATE_KEY = 'state-v1';
   const CACHE_KEY = 'ielts-study-studio-v0.1-state';
+  // v0.3 vocab-module mirror. Kept separate from LEGACY_KEYS.vocab, which
+  // remains the pre-v0.1 personal vocabDeck array for older builds.
+  const VOCAB_STATE_KEY = 'ielts-vocab-state-v1';
   const LEGACY_KEYS = {
     main: 'ielts-prep-studio-v1',
     review: 'ielts-review-queue-v1',
@@ -31,6 +34,111 @@
   const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
   const clone = (v) => JSON.parse(JSON.stringify(v));
 
+  /*
+   * v0.3 vocab module state:
+   *   cards:  { [wordId]: { status, fav, hard, wrong, due, interval, last,
+   *                         seen, correct } }
+   *           status: 'new' | 'learning' | 'review' | 'mastered';
+   *           fav/hard booleans; wrong/seen/correct counts; interval in
+   *           days; due/last are 'YYYY-MM-DD' or ''.
+   *   daily:  { 'YYYY-MM-DD': { new, review, correct, wrong } } counts.
+   *   streak / lastStudyDate: consecutive study days and its last date.
+   *   settings.newPerDay: daily new-word target (default 22, range 0-200;
+   *           0 means review-only).
+   * normalizeVocab whitelists and repairs every field, so old states and
+   * backups without vocab (or with corrupted vocab) load safely.
+   */
+  const VOCAB_STATUSES = ['new', 'learning', 'review', 'mastered'];
+  const VOCAB_DEFAULT_NEW_PER_DAY = 22;
+  const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+  function emptyVocab() {
+    return { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: VOCAB_DEFAULT_NEW_PER_DAY } };
+  }
+  // Strict integer field: numeric strings coerce, but booleans/null/objects
+  // (which Number() would turn into 1/0) fall back instead.
+  function intField(v, fallback, min, max) {
+    if (typeof v !== 'number' && typeof v !== 'string') return fallback;
+    if (typeof v === 'string' && v.trim() === '') return fallback;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  }
+  // Accepts 'YYYY-MM-DD', an ISO datetime (date part kept), or epoch ms.
+  // Returns '' for anything else, including impossible dates (2026-02-30).
+  function dateField(v) {
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) return dateKey(new Date(v));
+    if (typeof v !== 'string') return '';
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(v.trim());
+    if (!m) return '';
+    const y = Number(m[1]); const mo = Number(m[2]); const d = Number(m[3]);
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+    return `${m[1]}-${m[2]}-${m[3]}`;
+  }
+  function normalizeVocabCard(raw) {
+    if (!isObj(raw)) return null;
+    const correct = intField(raw.correct, 0, 0, 100000);
+    const wrong = intField(raw.wrong, 0, 0, 100000);
+    // seen covers every answered exposure, so it can never be below
+    // correct + wrong; repair upward rather than dropping answer counts.
+    const seen = Math.max(intField(raw.seen, 0, 0, 100000), correct + wrong);
+    return {
+      status: VOCAB_STATUSES.includes(raw.status) ? raw.status : (seen > 0 ? 'learning' : 'new'),
+      fav: raw.fav === true,
+      hard: raw.hard === true,
+      wrong,
+      due: dateField(raw.due),
+      interval: intField(raw.interval, 0, 0, 365),
+      last: dateField(raw.last),
+      seen,
+      correct
+    };
+  }
+  function normalizeVocabDaily(raw) {
+    const daily = {};
+    if (!isObj(raw)) return daily;
+    // Keep the most recent ~2 years of day counts; keys sort chronologically.
+    for (const key of Object.keys(raw).sort().slice(-730)) {
+      const date = dateField(key);
+      if (!date || date !== key) continue;
+      const entry = raw[key];
+      if (typeof entry === 'number' || typeof entry === 'string') {
+        // Shorthand: a bare number counts as that day's new words.
+        daily[date] = { new: intField(entry, 0, 0, 10000), review: 0, correct: 0, wrong: 0 };
+      } else if (isObj(entry)) {
+        daily[date] = {
+          new: intField(entry.new, 0, 0, 10000),
+          review: intField(entry.review, 0, 0, 10000),
+          correct: intField(entry.correct, 0, 0, 10000),
+          wrong: intField(entry.wrong, 0, 0, 10000)
+        };
+      }
+    }
+    return daily;
+  }
+  function normalizeVocab(raw) {
+    const vocab = emptyVocab();
+    if (!isObj(raw)) return vocab;
+    // cards is a map by word id; an array of cards (id/word keyed) is also
+    // accepted so hand-edited or early-draft data still loads.
+    const entries = Array.isArray(raw.cards)
+      ? raw.cards.map((c, i) => [isObj(c) ? str(c.id) || str(c.word) || String(i) : String(i), c])
+      : (isObj(raw.cards) ? Object.entries(raw.cards) : []);
+    for (const [key, value] of entries) {
+      const id = str(key).trim();
+      if (!id || DANGEROUS_KEYS.has(id)) continue;
+      const card = normalizeVocabCard(value);
+      if (card) vocab.cards[id] = card;
+    }
+    vocab.daily = normalizeVocabDaily(raw.daily);
+    vocab.streak = intField(raw.streak, 0, 0, 10000);
+    vocab.lastStudyDate = dateField(raw.lastStudyDate);
+    const settings = isObj(raw.settings) ? raw.settings : {};
+    vocab.settings = { newPerDay: intField(settings.newPerDay, VOCAB_DEFAULT_NEW_PER_DAY, 0, 200) };
+    return vocab;
+  }
+
   function emptyState(now) {
     const at = now || new Date().toISOString();
     return {
@@ -40,6 +148,7 @@
       attempts: [],
       reviewQueue: [],
       vocabDeck: [],
+      vocab: emptyVocab(),
       cambridge: { book: '', test: '', section: 'full', answers: Array(40).fill(''), key: '', result: '', review: [] },
       writing: { track: 'academic', view: 'task2', drafts: {} },
       position: { skill: 'reading', indexes: { reading: 0, listening: 0, writing: 0, speaking: 0, foundation: 0 }, listenView: 'quick', listenType: 'choice' },
@@ -204,6 +313,9 @@
     base.attempts = arr(src.attempts).map(normalizeAttempt).filter(Boolean);
     base.reviewQueue = sortReview(arr(src.reviewQueue !== undefined ? src.reviewQueue : src[LEGACY_KEYS.review]).map((r) => normalizeReview(r)).filter(Boolean));
     base.vocabDeck = arr(src.vocabDeck !== undefined ? src.vocabDeck : src[LEGACY_KEYS.vocab]).filter(isObj);
+    // Old states/backups have no vocab: normalizeVocab supplies defaults.
+    // The localStorage mirror map carries it under VOCAB_STATE_KEY instead.
+    base.vocab = normalizeVocab(src.vocab !== undefined ? src.vocab : src[VOCAB_STATE_KEY]);
     const cam = isObj(src.cambridge) ? src.cambridge : (isObj(src[LEGACY_KEYS.cambridge]) ? src[LEGACY_KEYS.cambridge] : {});
     base.cambridge = {
       book: str(cam.book), test: str(cam.test),
@@ -253,12 +365,13 @@
 
   function hasLegacyData(raw) {
     if (!isObj(raw)) return false;
-    return Object.values(LEGACY_KEYS).some((k) => raw[k] !== undefined && raw[k] !== null && raw[k] !== '');
+    return [...Object.values(LEGACY_KEYS), VOCAB_STATE_KEY]
+      .some((k) => raw[k] !== undefined && raw[k] !== null && raw[k] !== '');
   }
 
   function readLegacy(local) {
     const raw = {};
-    for (const key of Object.values(LEGACY_KEYS)) {
+    for (const key of [...Object.values(LEGACY_KEYS), VOCAB_STATE_KEY]) {
       try {
         const value = local.getItem(key);
         if (value === null || value === undefined) continue;
@@ -281,6 +394,10 @@
     local.setItem(LEGACY_KEYS.cambridge, JSON.stringify(s.cambridge));
     local.setItem(LEGACY_KEYS.writingDrafts, JSON.stringify(s.writing.drafts));
     local.setItem(LEGACY_KEYS.writingTrack, s.writing.track);
+    // Written last, after every legacy field, so a failure here can never
+    // leave older mirrors half-updated. LEGACY_KEYS.vocab above still holds
+    // the old vocabDeck array, untouched by the v0.3 vocab module state.
+    local.setItem(VOCAB_STATE_KEY, JSON.stringify(s.vocab));
   }
 
   function stableStringify(value) {
@@ -292,7 +409,8 @@
   }
 
   // FNV-1a 32-bit over the canonical JSON: tamper/corruption detection for
-  // backups (integrity check, not a security signature).
+  // backups (integrity check, not a security signature). The canonical form
+  // covers the whole normalized state, vocab included.
   function checksum(data) {
     const text = stableStringify(data);
     let hash = 0x811c9dc5;
@@ -304,9 +422,12 @@
   }
 
   function countsOf(s) {
+    const vocab = normalizeVocab(s && s.vocab);
     return {
       sessions: s.sessions.length, attempts: s.attempts.length,
       reviewQueue: s.reviewQueue.length, vocabDeck: s.vocabDeck.length,
+      vocabCards: Object.keys(vocab.cards).length,
+      vocabDailyDays: Object.keys(vocab.daily).length,
       writingDrafts: Object.keys(s.writing.drafts).length,
       cambridgeAnswers: s.cambridge.answers.filter(Boolean).length,
       pathDoneTasks: Object.keys(s.path.doneTasks).length
@@ -325,8 +446,12 @@
       checksum: checksum(data),
       data,
       // Legacy top-level mirrors so pre-v0.1 tooling can still read the file.
+      // vocab rides along too: data (and therefore the checksum and counts
+      // above) already includes it, this copy only helps tools that read
+      // top-level fields.
       sessions: data.sessions, plan: data.plan.plan, doneDays: data.plan.doneDays,
-      selectedMonth: data.plan.selectedMonth, reviewQueue: data.reviewQueue, vocabDeck: data.vocabDeck
+      selectedMonth: data.plan.selectedMonth, reviewQueue: data.reviewQueue, vocabDeck: data.vocabDeck,
+      vocab: data.vocab
     };
   }
 
@@ -343,7 +468,17 @@
     const data = normalizeState(raw);
     if (raw.checksum !== undefined) {
       const expectedSource = isObj(raw.data) ? normalizeState(raw.data) : data;
-      if (checksum(expectedSource) !== String(raw.checksum)) {
+      let ok = checksum(expectedSource) === String(raw.checksum);
+      if (!ok && isObj(raw.data) && raw.data.vocab === undefined) {
+        // Pre-v0.3 backup: its checksum was computed over a state with no
+        // vocab field, while normalizeState now adds the default vocab.
+        // Accept the legacy checksum only when the file itself carries no
+        // vocab, so deleting vocab from a v0.3 backup still fails.
+        const legacySource = { ...expectedSource };
+        delete legacySource.vocab;
+        ok = checksum(legacySource) === String(raw.checksum);
+      }
+      if (!ok) {
         throw new Error('完整性校验失败：备份文件可能已损坏或被修改，未导入。');
       }
     }
@@ -556,8 +691,8 @@
   }
 
   const api = {
-    APP_VERSION, SCHEMA_VERSION, DB_NAME, CACHE_KEY, LEGACY_KEYS, SKILLS,
-    emptyState, normalizeState, hasLegacyData, readLegacy, writeMirrors,
+    APP_VERSION, SCHEMA_VERSION, DB_NAME, CACHE_KEY, LEGACY_KEYS, VOCAB_STATE_KEY, SKILLS,
+    emptyState, normalizeState, normalizeVocab, hasLegacyData, readLegacy, writeMirrors,
     checksum, countsOf, makeBackup, parseBackup, computeStats, filterSessions, createStore,
     REVIEW_INTERVALS, normalizeSession, normalizeReview, sortReview, recordWrong, markReview, dueReviews, normalizeReminders, buildReminders
   };
