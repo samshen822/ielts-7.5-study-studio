@@ -367,17 +367,38 @@ function buildPassage(d,set,passage){
  var diff=passage===1?'Band 6.0-6.5':(passage===2?'Band 6.5-7.0':'Band 7.0-7.5');
  if(set>=9&&passage===3)diff='Band 7.5';
  var week=(set-1)*4+2;
- var qs=[];var factPtr=0;
- function nextFact(){var pi=factPtr%7;var fi=Math.floor(factPtr/7)%4;factPtr++;return {pi:pi,fi:fi,raw:paras[pi].facts[fi],sent:clean(paras[pi].facts[fi]),key:keyOf(paras[pi].facts[fi])};}
+ var qs=[];var factPtr=0;var usedFacts={};
+ // Pick an unused fact, optionally from a target paragraph (matching-information
+ // targets rotate through A-G so answers cannot be guessed from position).
+ function pickFact(targetPi,needKey){
+   for(var step=0;step<28;step++){
+     var pi=(targetPi===null||targetPi===undefined)?(factPtr+step)%7:targetPi;
+     var fi=(Math.floor((factPtr+step)/7)+step)%4;
+     if(targetPi!==null&&targetPi!==undefined)fi=(factPtr+step)%4;
+     var id=pi+':'+fi;
+     if(usedFacts[id])continue;
+     var raw=paras[pi].facts[fi];
+     if(needKey&&!keyOf(raw))continue;
+     usedFacts[id]=1;factPtr++;
+     return {pi:pi,fi:fi,raw:raw,sent:clean(raw),key:keyOf(raw)};
+   }
+   throw new Error('no unused fact in '+d.t);
+ }
+ function nextFact(){return pickFact(null,false);}
  function base(type,question,answer,explain,approach,loc,extra){
    var q={id:'',skill:'reading',set:set,passage:passage,number:0,group:'Passage '+passage,type:type,difficulty:diff,topic:d.topic,week:week,title:d.t,question:question,answer:answer,explain:explain,approach:approach,locator:loc,text:text};
    if(extra)for(var k in extra)q[k]=extra[k];
    qs.push(q);return q;
  }
- var plan=passage===1?['tfng','tfng','tfng','tfng','head','head','head','info','info','gap','gap','summary','single']
+ // One True, one False and one Not Given per passage (the fourth TFNG slot,
+ // always True, became matching-information / gap-fill), and the verdict
+ // order rotates through all six permutations by set+passage, so neither
+ // the base rate nor the position of a verdict can be guessed.
+ var plan=passage===1?['tfng','tfng','tfng','info','head','head','head','info','info','gap','gap','summary','single']
    :passage===2?['tfng','tfng','tfng','head','head','head','info','info','info','gap','gap','single','multi']
-   :['tfng','tfng','tfng','tfng','head','head','head','info','info','gap','gap','summary','single','multi'];
- var tfngKinds=['True','False','Not Given','True'];
+   :['tfng','tfng','tfng','gap','head','head','head','info','info','gap','gap','summary','single','multi'];
+ var tfngPerms=[['True','False','Not Given'],['True','Not Given','False'],['False','True','Not Given'],['False','Not Given','True'],['Not Given','True','False'],['Not Given','False','True']];
+ var tfngKinds=tfngPerms[(set+passage)%6];
  var counters={};
  plan.forEach(function(kind){
    counters[kind]=(counters[kind]||0)+1;var c=counters[kind];
@@ -397,18 +418,37 @@ function buildPassage(d,set,passage){
        {paragraph:letters[d.np[0]],quote:nq},{choices:['True','False','Not Given']});
      }
    }else if(kind==='head'){
-     var pi=(c*2+passage)%7;var p=paras[pi];
-     var choices=shuffled(paras.map(function(x){return x.heading;}),rand);
+     // Asked paragraphs rotate through A-G across the whole bank; two
+     // distractor headings from other passages (no content word in common
+     // with the target paragraph, so they cannot fit it) join the seven
+     // paragraph headings, as in real matching-headings tasks.
+     var headStart=(set-1)*9+(passage-1)*3;
+     var pi=(headStart+(c-1)*2)%7;var p=paras[pi];
+     var ownHeadings=paras.map(function(x){return x.heading;});
+     var bodyLower=p.body.toLowerCase();
+     var distractors=[];
+     for(var di=1;di<DATA.length&&distractors.length<2;di++){
+       var other=DATA[(DATA.indexOf(d)+di*7+set+passage+c)%DATA.length];
+       for(var dj=0;dj<other.paras.length&&distractors.length<2;dj++){
+         var cand=other.paras[dj][0];
+         if(ownHeadings.indexOf(cand)>=0||distractors.indexOf(cand)>=0)continue;
+         var contentWords=cand.toLowerCase().match(/[a-z]{4,}/g)||[];
+         var overlaps=contentWords.some(function(w){return bodyLower.indexOf(w)>=0;});
+         if(!overlaps&&contentWords.length>=2)distractors.push(cand);
+       }
+     }
+     var choices=shuffled(ownHeadings.concat(distractors),seedRand(set*1000+passage*100+c*17+pi));
      base('matching-headings','The passage "'+d.t+'" has seven paragraphs, A-G. Which heading best fits paragraph '+p.letter+'?',p.heading,
      'Paragraph '+p.letter+' is organised around "'+p.heading.toLowerCase()+'"; its opening evidence is: "'+clean(p.facts[0])+'"','先读段落首尾句抓主旨，再排除只对应段内细节的标题。',
      {paragraph:p.letter,quote:clean(p.facts[0])},{choices:choices});
    }else if(kind==='info'){
-     var f2=nextFact();
+     var infoStart=(set-1)*8+[0,3,6][passage-1];
+     var f2=pickFact((infoStart+(c-1)*3)%7,false);
      base('matching-information','Which paragraph of "'+d.t+'" contains the following information?\n'+f2.sent.replace(/\.$/,'')+' — give the paragraph letter (A-G).',letters[f2.pi],
      'This information appears in paragraph '+letters[f2.pi]+': "'+f2.sent+'"','用题干中的独特名词或数字扫读各段首尾，锁定后再核对整句。',
      {paragraph:letters[f2.pi],quote:f2.sent},{choices:['A','B','C','D','E','F','G']});
    }else if(kind==='gap'||kind==='summary'){
-     var f3=nextFact();while(!f3.key){f3=nextFact();}
+     var f3=pickFact(null,true);
      var blanked=f3.sent.replace(f3.key,'____');
      var isSum=kind==='summary';
      base(isSum?'summary-completion':'gap-fill',
@@ -419,7 +459,7 @@ function buildPassage(d,set,passage){
    }else if(kind==='single'){
      var f4=nextFact();
      var others=[];for(var i=1;i<7&&others.length<3;i++){others.push(clean(paras[(f4.pi+i)%7].facts[(f4.fi+i)%4]));}
-     var ch=shuffled([f4.sent].concat(others),rand);
+     var ch=shuffled([f4.sent].concat(others),seedRand(set*2000+passage*100+f4.pi));
      base('single-choice','According to paragraph '+letters[f4.pi]+' of "'+d.t+'", which one of the following statements is made in that paragraph?',f4.sent,
      'Paragraph '+letters[f4.pi]+' states: "'+f4.sent+'" The other options come from different paragraphs.','只在指定段落内找依据；选项即使在全文别处出现，也不算该段陈述。',
      {paragraph:letters[f4.pi],quote:f4.sent},{choices:ch});
@@ -427,7 +467,7 @@ function buildPassage(d,set,passage){
      var pi2=(passage+set)%7;var p2=paras[pi2];
      var correct=[clean(p2.facts[0]),clean(p2.facts[2])];
      var wrong=[clean(paras[(pi2+1)%7].facts[1]),clean(paras[(pi2+3)%7].facts[3]),clean(paras[(pi2+5)%7].facts[0])];
-     var ch2=shuffled(correct.concat(wrong),rand);
+     var ch2=shuffled(correct.concat(wrong),seedRand(set*3000+passage*100+pi2));
      base('multiple-choice','Which TWO of the following statements are made in paragraph '+p2.letter+' of "'+d.t+'"? Choose two answers.',correct,
      'Paragraph '+p2.letter+' states both: "'+correct[0]+'" and "'+correct[1]+'"','逐项回指定段落核对；多选题须两个答案都来自该段，排除其他段落的真陈述。',
      {paragraph:p2.letter,quote:correct[0]},{choices:ch2,multiple:true});
