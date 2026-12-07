@@ -1,17 +1,30 @@
 'use strict';
-/* v0.3.0 storage tests (@Sam): IndexedDB primary store, localStorage cache /
+/* v0.4.0 storage tests (@Sam): IndexedDB primary store, localStorage cache /
  * fallback, legacy migration, backup integrity, stats, filters and the
  * v0.3 vocab module state. */
 const assert = require('node:assert');
 const S = require('../storage.js');
 
-function fakeLocal(seed = {}) {
+function fakeLocal(seed = {}, capacityBytes = Infinity) {
   const map = new Map(Object.entries(seed));
-  return {
+  const local = {
     getItem: (k) => (map.has(k) ? map.get(k) : null),
-    setItem: (k, v) => map.set(k, String(v)),
-    _map: map
+    setItem: (k, v) => {
+      const next = new Map(map); next.set(k, String(v));
+      let bytes = 0;
+      for (const [key, value] of next) bytes += (key.length + value.length) * 2;
+      if (bytes > capacityBytes) {
+        const error = new Error('quota exceeded'); error.name = 'QuotaExceededError'; throw error;
+      }
+      map.set(k, String(v));
+    },
+    removeItem: (k) => map.delete(k),
+    key: (i) => [...map.keys()][i] ?? null,
+    _map: map,
+    _setCapacity: (n) => { capacityBytes = n; }
   };
+  Object.defineProperty(local, 'length', { get: () => map.size });
+  return local;
 }
 
 // Minimal IndexedDB fake covering open/upgrade/transaction get+put.
@@ -60,7 +73,7 @@ async function main() {
   assert.strictEqual(migrated.writing.track, 'general');
   assert.strictEqual(migrated.writing.drafts.task2, 'draft text');
   assert.strictEqual(migrated.vocabDeck.length, 1); // old personal deck kept
-  assert.deepStrictEqual(migrated.vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 } });
+  assert.deepStrictEqual(migrated.vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 }, updatedAt: '' });
   console.log('PASS 旧 localStorage 数据迁移为统一状态');
 
   // backup round-trip + integrity
@@ -70,8 +83,8 @@ async function main() {
     position: { skill: 'listening', indexes: { listening: 2 }, listenView: 'cambridge', listenType: 'notes' }
   });
   const backup = S.makeBackup(state, '2026-12-06T12:00:00.000Z');
-  assert.strictEqual(S.APP_VERSION, '0.3.0');
-  assert.strictEqual(backup.version, '0.3.0');
+  assert.strictEqual(S.APP_VERSION, '0.4.0');
+  assert.strictEqual(backup.version, '0.4.0');
   assert.strictEqual(backup.author, '@Sam');
   assert.strictEqual(backup.selectedMonth, 12); // legacy mirror readable by old tooling
   const restored = S.parseBackup(JSON.stringify(backup));
@@ -137,7 +150,7 @@ async function main() {
   assert.strictEqual(store.mode, 'indexeddb');
   assert.ok(store.lastSavedAt);
   assert.ok(JSON.parse(local.getItem(S.CACHE_KEY)).sessions.length === 2, 'localStorage 同步缓存');
-  assert.ok(JSON.parse(local.getItem(S.LEGACY_KEYS.main)).sessions.length === 2, '旧键镜像同步');
+  assert.strictEqual(local.getItem(S.LEGACY_KEYS.main), null, '旧键镜像不再写入（只留一份缓存）');
   const second = await S.createStore({ localStorage: fakeLocal(), indexedDB: idb }).load();
   assert.strictEqual(second.source, 'indexeddb');
   assert.strictEqual(second.state.sessions.length, 2);
@@ -198,7 +211,7 @@ async function main() {
   assert.strictEqual(pathState.attempts[0].questionId,'F-VOC-001');assert.strictEqual(pathState.position.indexes.foundation,12);assert.strictEqual(pathState.position.listenType,'map');
   console.log('PASS v0.2.0 计时字段/错题间隔复习/提醒规则/IndexedDB 超时降级/52周路径状态');
 
-  // v0.3.0 vocab module: backup round-trip, old-state compat, field cleaning
+  // v0.4.0 vocab module: backup round-trip, old-state compat, field cleaning
   const vocabState = S.normalizeState({
     vocabDeck: [{ id: 'v1', word: 'allocate', meaning: '分配', dueAt: 0 }],
     vocab: {
@@ -210,9 +223,9 @@ async function main() {
       streak: 6, lastStudyDate: '2026-12-06', settings: { newPerDay: 30 }
     }
   });
-  assert.deepStrictEqual(S.emptyState().vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 } });
+  assert.deepStrictEqual(S.emptyState().vocab, { cards: {}, daily: {}, streak: 0, lastStudyDate: '', settings: { newPerDay: 22 }, updatedAt: '' });
   const vocabBackup = S.makeBackup(vocabState, '2026-12-06T12:00:00.000Z');
-  assert.strictEqual(vocabBackup.version, '0.3.0');
+  assert.strictEqual(vocabBackup.version, '0.4.0');
   assert.strictEqual(vocabBackup.counts.vocabCards, 2);
   assert.strictEqual(vocabBackup.counts.vocabDailyDays, 1);
   assert.deepStrictEqual(vocabBackup.vocab, vocabState.vocab); // top-level mirror
@@ -229,7 +242,7 @@ async function main() {
   const vocabCountTampered = JSON.parse(JSON.stringify(vocabBackup));
   vocabCountTampered.counts.vocabCards = 5;
   assert.throws(() => S.parseBackup(vocabCountTampered), /vocabCards 数量不一致/);
-  console.log('PASS v0.3.0 单词状态备份往返（counts/checksum 含 vocab）');
+  console.log('PASS v0.4.0 单词状态备份往返（counts/checksum 含 vocab）');
 
   // pre-v0.3 state and backup (no vocab anywhere) still load with defaults;
   // the old checksum was computed without a vocab field and must verify.
@@ -248,7 +261,7 @@ async function main() {
   const stripped = JSON.parse(JSON.stringify(vocabBackup));
   delete stripped.data.vocab;
   assert.throws(() => S.parseBackup(stripped), /完整性校验失败/);
-  console.log('PASS v0.3.0 旧状态/旧备份兼容（默认 vocab、旧 checksum 可验）');
+  console.log('PASS v0.4.0 旧状态/旧备份兼容（默认 vocab、旧 checksum 可验）');
 
   // illegal vocab fields are cleaned, never trusted as-is
   const dirty = S.normalizeVocab(JSON.parse(`{
@@ -273,7 +286,7 @@ async function main() {
   assert.deepStrictEqual(dirty.cards['bad-status'], { status: 'new', fav: false, hard: false, wrong: 0, due: '', interval: 365, last: '', seen: 0, correct: 0 });
   assert.strictEqual(dirty.cards.inconsistent.seen, 5); // repaired to correct + wrong
   assert.strictEqual(dirty.cards.inconsistent.interval, 0);
-  assert.strictEqual(dirty.cards.inconsistent.due, '2026-12-07'); // ISO datetime -> date
+  assert.strictEqual(dirty.cards.inconsistent.due, '2026-12-07T08:00:00.000Z'); // ISO datetime keeps time of day
   assert.deepStrictEqual(dirty.daily, {
     '2026-12-05': { new: 15, review: 0, correct: 0, wrong: 0 },
     '2026-12-06': { new: 22, review: 0, correct: 18, wrong: 0 }
@@ -287,21 +300,250 @@ async function main() {
   assert.strictEqual(S.normalizeVocab({ streak: 3.6 }).streak, 4);
   assert.deepStrictEqual(S.normalizeVocab('nope'), S.normalizeVocab(null));
   assert.deepStrictEqual(S.normalizeState({ vocab: [1, 2] }).vocab, S.normalizeVocab(null));
-  console.log('PASS v0.3.0 单词非法字段清洗（status/fav/hard/计数/日期/设置范围）');
+  console.log('PASS v0.4.0 单词非法字段清洗（status/fav/hard/计数/日期/设置范围）');
 
-  // mirrors: vocab round-trips via its own key, legacy fields keep old shape
-  const mirrorLocal = fakeLocal();
-  S.writeMirrors(mirrorLocal, vocabState);
-  assert.deepStrictEqual(JSON.parse(mirrorLocal.getItem(S.LEGACY_KEYS.vocab)), vocabState.vocabDeck);
-  assert.deepStrictEqual(JSON.parse(mirrorLocal.getItem(S.VOCAB_STATE_KEY)), vocabState.vocab);
+  // mirrors: ONE localStorage copy (CACHE_KEY). Stale split legacy mirrors
+  // and both vocab mirrors are removed so state is not duplicated 2-3x
+  // against quota; legacy keys remain readable for migration only.
+  const mirrorLocal = fakeLocal({
+    [S.LEGACY_KEYS.main]: '{"sessions":[]}',
+    [S.LEGACY_KEYS.vocab]: '[]',
+    [S.VOCAB_STATE_KEY]: '{"cards":{"ghost":{}}}',
+    [S.VOCAB_MIRROR_KEY]: '{"cards":{"ghost":{}}}'
+  });
+  const mirrorInfo = S.writeMirrors(mirrorLocal, vocabState);
   assert.deepStrictEqual(JSON.parse(mirrorLocal.getItem(S.CACHE_KEY)).vocab, vocabState.vocab);
-  const mirrorRestored = S.normalizeState(S.readLegacy(mirrorLocal));
-  assert.deepStrictEqual(mirrorRestored.vocab, vocabState.vocab);
-  assert.deepStrictEqual(mirrorRestored.vocabDeck, vocabState.vocabDeck);
-  assert.strictEqual(S.hasLegacyData(S.readLegacy(mirrorLocal)), true);
+  assert.deepStrictEqual(JSON.parse(mirrorLocal.getItem(S.CACHE_KEY)).vocabDeck, vocabState.vocabDeck);
+  for (const key of [...Object.values(S.LEGACY_KEYS), ...S.VOCAB_MIRROR_KEYS]) {
+    assert.strictEqual(mirrorLocal.getItem(key), null, `stale mirror removed: ${key}`);
+  }
+  assert.ok(mirrorInfo.cacheBytes > 0 && mirrorInfo.quotaWarning === null);
   const corruptLocal = fakeLocal({ [S.VOCAB_STATE_KEY]: '{bad json', [S.LEGACY_KEYS.writingTrack]: 'general' });
   assert.deepStrictEqual(S.normalizeState(S.readLegacy(corruptLocal)).vocab, S.normalizeVocab(null));
-  console.log('PASS v0.3.0 镜像读写不破坏旧字段（vocab 独立键、旧词卡数组不变）');
+  console.log('PASS 镜像只留一份缓存（旧拆分镜像与单词镜像清理）');
+
+  // ---- P0: arbitrary JSON must not overwrite state; legacy shapes pass ----
+  assert.throws(() => S.parseBackup('{}'), /缺少 app 标识/);
+  assert.throws(() => S.parseBackup('{"foo":1}'), /缺少 app 标识/);
+  assert.throws(() => S.parseBackup('{"sessions":[]}'), /缺少 app 标识/);
+  assert.throws(() => S.parseBackup('[1,2,3]'), /格式不正确/);
+  assert.throws(() => S.parseBackup({ app: 'ielts-7.5-study-studio' }), /缺少状态数据/);
+  assert.throws(() => S.parseBackup({ app: 'ielts-7.5-study-studio', data: { foo: 1 } }), /缺少状态数据/);
+  assert.throws(() => S.parseBackup({ app: 'ielts-7.5-study-studio', data: 'x' }), /data 不是对象/);
+  const studyTools = S.parseBackup({ exportedAt: '2026-12-01T00:00:00.000Z', reviewQueue: [{ id: 'r9', title: '错题' }], vocabDeck: [{ id: 'v9', word: 'x' }] });
+  assert.strictEqual(studyTools.reviewQueue.length, 1);
+  assert.strictEqual(S.inspectBackup({ exportedAt: 'x', reviewQueue: [], vocabDeck: [] }).legacy, 'legacy-study-tools');
+  assert.strictEqual(S.inspectBackup(backup).legacy, null);
+  console.log('PASS 误导入拒绝（任意 JSON/缺 app/空 data）与旧版合法备份兼容');
+
+  // v0.3 backup without vocab.updatedAt / meta.revision still verifies
+  const preFixData = JSON.parse(JSON.stringify(vocabState));
+  delete preFixData.vocab.updatedAt;
+  delete preFixData.meta.revision;
+  const preFixBackup = { app: 'ielts-7.5-study-studio', version: '0.3.0', author: '@Sam', schemaVersion: 1,
+    exportedAt: '2026-12-06T12:00:00.000Z', counts: S.countsOf(vocabState), checksum: S.checksum(preFixData), data: preFixData };
+  assert.strictEqual(S.parseBackup(JSON.stringify(preFixBackup)).vocab.cards.allocate.correct, 3);
+  // vocab.updatedAt + due time-of-day survive normalize/backup round-trip
+  const timedVocab = S.normalizeVocab({ cards: { a: { status: 'learning', due: '2026-12-09T15:30:00.000Z', last: '2026-12-06T09:15:00.000Z', seen: 1, correct: 1 } },
+    updatedAt: '2026-12-06T09:15:00.000Z' });
+  assert.strictEqual(timedVocab.cards.a.due, '2026-12-09T15:30:00.000Z');
+  assert.strictEqual(timedVocab.updatedAt, '2026-12-06T09:15:00.000Z');
+  const timedRestored = S.parseBackup(JSON.stringify(S.makeBackup(S.normalizeState({ vocab: timedVocab }))));
+  assert.deepStrictEqual(timedRestored.vocab, timedVocab);
+  console.log('PASS 旧 checksum 兼容 + vocab.updatedAt/到期时分保留');
+
+  // counts comparison / inspect / snapshot APIs
+  const inspected = S.inspectBackup(backup, vocabState);
+  assert.strictEqual(inspected.counts.sessions, 1);
+  assert.strictEqual(inspected.currentCounts.vocabCards, 2);
+  assert.strictEqual(inspected.diff.vocabCards.delta, -2);
+  assert.ok(inspected.warnings.some((w) => w.includes('vocabCards')));
+  const snapshotBackup = S.createImportSnapshot(vocabState, '2026-12-07T00:00:00.000Z');
+  assert.strictEqual(S.parseBackup(JSON.stringify(snapshotBackup)).vocab.cards.allocate.correct, 3);
+  console.log('PASS inspectBackup counts 对比与导入前快照 API');
+
+  // ---- P0: quota failure is visible and sticky; warning before full ----
+  const quotaLocal = fakeLocal({}, 400); // far too small for the cache copy
+  const quotaStatuses = [];
+  const quotaStore = S.createStore({ localStorage: quotaLocal, indexedDB: fakeIndexedDB(), onStatus: (s) => quotaStatuses.push(s) });
+  const quotaLoaded = await quotaStore.load();
+  const quotaSaved = await quotaStore.persist({ ...quotaLoaded.state, sessions: [{ date: '2026-12-06', skill: 'reading', minutes: 30, note: 'x'.repeat(500) }] });
+  assert.ok(quotaSaved.meta.revision >= 1);
+  let lastStatus = quotaStatuses[quotaStatuses.length - 1];
+  assert.strictEqual(lastStatus.mode, 'indexeddb', 'IDB 成功');
+  assert.ok(lastStatus.mirrorError && /配额不足/.test(lastStatus.mirrorError), '配额失败可见');
+  assert.ok(lastStatus.error === lastStatus.mirrorError, 'IDB 成功不清除镜像错误');
+  quotaLocal._setCapacity(Infinity);
+  await quotaStore.persist({ ...quotaSaved, sessions: quotaSaved.sessions });
+  lastStatus = quotaStatuses[quotaStatuses.length - 1];
+  assert.strictEqual(lastStatus.mirrorError, null, '镜像成功后才清除镜像错误');
+  assert.strictEqual(lastStatus.error, null);
+  assert.throws(() => S.writeMirrors(fakeLocal({}, 10), vocabState), (e) => e.code === 'QUOTA_EXCEEDED');
+  const warnInfo = S.writeMirrors(fakeLocal(), vocabState, { quotaLimitBytes: 1000, quotaWarnRatio: 0.5 });
+  assert.ok(warnInfo.quotaWarning && /接近配额/.test(warnInfo.quotaWarning), '配额预警');
+  assert.ok(S.estimateLocalUsage(quotaLocal) > 0);
+  console.log('PASS 配额失败可见/粘性错误/配额预警');
+
+  // ---- P0: import clears vocab mirrors (no resurrection) + remount ----
+  const richVocab = { cards: { allocate: { status: 'review', due: '2026-12-09T10:00:00.000Z', interval: 3, last: '2026-12-06T10:00:00.000Z', seen: 4, correct: 3, wrong: 1 } },
+    daily: {}, streak: 3, lastStudyDate: '2026-12-06', settings: { newPerDay: 22 }, updatedAt: '2026-12-06T10:00:00.000Z' };
+  const importLocal = fakeLocal({
+    [S.VOCAB_MIRROR_KEY]: JSON.stringify(richVocab),
+    [S.VOCAB_STATE_KEY]: JSON.stringify(richVocab)
+  });
+  const remounts = [];
+  const importStore = S.createStore({ localStorage: importLocal, indexedDB: fakeIndexedDB(), onRemount: (d) => remounts.push(d) });
+  const beforeImport = await importStore.load();
+  assert.strictEqual(Object.keys(beforeImport.state.vocab.cards).length, 1, '镜像单词先被迁移');
+  // simulate vocab.js writing its mirror again after load
+  importLocal.setItem(S.VOCAB_MIRROR_KEY, JSON.stringify(richVocab));
+  importLocal.setItem(S.VOCAB_STATE_KEY, JSON.stringify(richVocab));
+  const emptyBackup = S.makeBackup(S.normalizeState({ sessions: [{ date: '2026-12-01', skill: 'reading', minutes: 10 }] }));
+  const importResult = await importStore.importBackup(JSON.stringify(emptyBackup));
+  assert.deepStrictEqual(importResult.state.vocab.cards, {});
+  assert.strictEqual(importLocal.getItem(S.VOCAB_MIRROR_KEY), null, 'vocab 镜像已清除');
+  assert.strictEqual(importLocal.getItem(S.VOCAB_STATE_KEY), null, 'storage 单词镜像已清除');
+  assert.deepStrictEqual(JSON.parse(importLocal.getItem(S.CACHE_KEY)).vocab.cards, {});
+  assert.strictEqual(remounts.length, 1, '发出 remount 信号');
+  assert.strictEqual(remounts[0].reason, 'import');
+  assert.strictEqual(importResult.snapshot.counts.vocabCards, 1, '导入前快照保留旧单词');
+  assert.strictEqual(S.parseBackup(JSON.stringify(importResult.snapshot)).vocab.cards.allocate.correct, 3);
+  assert.ok(importResult.warnings.some((w) => w.includes('vocabCards')));
+  const shrinkStore = S.createStore({ localStorage: fakeLocal(), indexedDB: fakeIndexedDB() });
+  await shrinkStore.load();
+  await shrinkStore.persist({ ...shrinkStore.state, vocab: richVocab });
+  await assert.rejects(() => shrinkStore.importBackup(JSON.stringify(emptyBackup), { allowShrink: false }),
+    (e) => e.code === 'IMPORT_SHRINKS' && e.snapshot.counts.vocabCards === 1);
+  assert.strictEqual(Object.keys(shrinkStore.state.vocab.cards).length, 1, '拒绝后状态不变');
+  console.log('PASS 导入清单词镜像防复活 + remount + 快照 + allowShrink');
+
+  // ---- P0: multi-tab broadcast + stale revision rejected ----
+  const bus = new Set();
+  const fakeChannel = () => {
+    const ch = { listeners: new Set(),
+      postMessage: (msg) => { for (const other of bus) if (other !== ch) for (const fn of other.listeners) fn({ data: msg }); },
+      addEventListener: (type, fn) => ch.listeners.add(fn),
+      removeEventListener: (type, fn) => ch.listeners.delete(fn),
+      close: () => bus.delete(ch) };
+    bus.add(ch);
+    return ch;
+  };
+  const sharedLocal = fakeLocal();
+  const sharedIdb = fakeIndexedDB();
+  const externalSeen = [];
+  const tabA = S.createStore({ localStorage: sharedLocal, indexedDB: sharedIdb, broadcastChannel: fakeChannel() });
+  const tabB = S.createStore({ localStorage: sharedLocal, indexedDB: sharedIdb, broadcastChannel: fakeChannel(),
+    onExternalChange: (d) => externalSeen.push(d) });
+  const aLoaded = await tabA.load();
+  const bLoaded = await tabB.load();
+  const aSaved = await tabA.persist({ ...aLoaded.state, sessions: [{ date: '2026-12-06', skill: 'reading', minutes: 20 }] });
+  assert.strictEqual(externalSeen.length, 1, 'B 收到跨标签广播');
+  assert.strictEqual(externalSeen[0].state.sessions.length, 1);
+  assert.strictEqual(tabB.revision, aSaved.meta.revision);
+  await assert.rejects(() => tabB.persist({ ...bLoaded.state, sessions: [] }),
+    (e) => e.code === 'STALE_REVISION', '旧 revision 保存被拒绝');
+  assert.strictEqual(JSON.parse(sharedLocal.getItem(S.CACHE_KEY)).sessions.length, 1, '新数据未被旧标签覆盖');
+  const bSaved = await tabB.persist({ ...externalSeen[0].state, sessions: [...externalSeen[0].state.sessions, { date: '2026-12-06', skill: 'listening', minutes: 15 }] });
+  assert.ok(bSaved.meta.revision > aSaved.meta.revision, '采用新 meta 后可保存且 revision 单调');
+  tabA.close(); tabB.close();
+  console.log('PASS 多标签广播 + revision 防旧覆盖新');
+
+  // storage-event path (no BroadcastChannel): signal key drives sync
+  const storageListeners = new Set();
+  const fakeTarget = { addEventListener: (t, fn) => storageListeners.add(fn),
+    removeEventListener: (t, fn) => storageListeners.delete(fn), dispatchEvent: () => true };
+  const eventLocal = fakeLocal();
+  const eventSeen = [];
+  const eventStore = S.createStore({ localStorage: eventLocal, indexedDB: null, eventTarget: fakeTarget,
+    onExternalChange: (d) => eventSeen.push(d) });
+  await eventStore.load();
+  const otherState = S.normalizeState({ sessions: [{ date: '2026-12-06', skill: 'writing', minutes: 5 }],
+    meta: { revision: 9, updatedAt: '2026-12-06T12:00:00.000Z' } });
+  eventLocal.setItem(S.CACHE_KEY, JSON.stringify(otherState));
+  for (const fn of storageListeners) fn({ key: S.SIGNAL_KEY, newValue: JSON.stringify({ type: 'state-replaced', remount: true, revision: 9, updatedAt: otherState.meta.updatedAt, sourceId: 'other-tab' }) });
+  assert.strictEqual(eventSeen.length, 1);
+  assert.strictEqual(eventSeen[0].remount, true);
+  assert.strictEqual(eventStore.state.sessions.length, 1);
+  eventStore.close();
+  console.log('PASS storage 事件广播同步');
+
+  // ---- P0: answers before IDB load resolves are merged, not lost ----
+  const slowIdb = fakeIndexedDB();
+  const seededState = S.normalizeState({ sessions: [{ id: 's-old', date: '2026-12-05', skill: 'reading', minutes: 30 }],
+    vocab: richVocab, meta: { revision: 3, updatedAt: '2026-12-05T10:00:00.000Z' } });
+  slowIdb._stores.set('kv', new Map([['state-v1', seededState]]));
+  const origOpen = slowIdb.open.bind(slowIdb);
+  slowIdb.open = () => {
+    const req = origOpen();
+    const origSuccess = () => {};
+    void origSuccess;
+    // delay the get by wrapping transaction
+    const db = req.result;
+    const origTx = db.transaction.bind(db);
+    db.transaction = (name, mode) => {
+      const tx = origTx(name, mode);
+      const origStore = tx.objectStore.bind(tx);
+      tx.objectStore = () => {
+        const store = origStore();
+        const origGet = store.get.bind(store);
+        store.get = (key) => {
+          const inner = origGet(key);
+          const delayed = { result: undefined, error: null };
+          setTimeout(() => { delayed.result = inner.result; if (delayed.onsuccess) delayed.onsuccess(); }, 30);
+          return delayed;
+        };
+        return store;
+      };
+      return tx;
+    };
+    return req;
+  };
+  const raceStore = S.createStore({ localStorage: fakeLocal(), indexedDB: slowIdb });
+  const raceLoad = raceStore.load();
+  const racePersist = raceStore.persist(S.normalizeState({
+    attempts: [{ id: 'a-early', skill: 'reading', correct: 1, total: 1, date: '2026-12-06', at: '2026-12-06T10:00:00.000Z' }]
+  }));
+  const raceResult = await raceLoad;
+  const raceSaved = await racePersist;
+  assert.strictEqual(raceResult.mergedPending, true);
+  assert.strictEqual(raceResult.state.attempts.length, 1, '加载前作答保留');
+  assert.strictEqual(raceResult.state.sessions.length, 1, 'IDB 旧记录保留');
+  assert.strictEqual(Object.keys(raceResult.state.vocab.cards).length, 1, 'IDB 单词保留');
+  assert.strictEqual(raceSaved.attempts.length, 1);
+  console.log('PASS IDB 加载前作答合并队列');
+
+  // ---- P0: IDB failure retries instead of permanent degrade ----
+  let openAttempts = 0;
+  const flakyBase = fakeIndexedDB();
+  const flakyIdb = { open: () => {
+    openAttempts += 1;
+    if (openAttempts === 1) {
+      const req = { error: new Error('blocked once') };
+      queueMicrotask(() => req.onerror && req.onerror());
+      return req;
+    }
+    return flakyBase.open();
+  } };
+  const flakyStatuses = [];
+  const flakyStore = S.createStore({ localStorage: fakeLocal(), indexedDB: flakyIdb, idbRetryDelayMs: 0,
+    onStatus: (s) => flakyStatuses.push(s) });
+  const flakyLoaded = await flakyStore.load();
+  assert.strictEqual(flakyLoaded.source, 'localstorage-fallback');
+  assert.strictEqual(flakyStore.mode, 'localstorage');
+  assert.ok(flakyStatuses[flakyStatuses.length - 1].idbError, 'IDB 错误可见');
+  await flakyStore.persist({ ...flakyLoaded.state, sessions: [{ date: '2026-12-06', skill: 'speaking', minutes: 10 }] });
+  assert.strictEqual(flakyStore.mode, 'indexeddb', '下一次保存重试 IDB 并恢复');
+  assert.strictEqual(flakyStatuses[flakyStatuses.length - 1].idbError, null);
+  assert.ok(flakyBase._stores.get('kv').has('state-v1'));
+  console.log('PASS IDB 失败重试恢复（非永久降级）');
+
+  // mergeStates union semantics
+  const merged = S.mergeStates(
+    S.normalizeState({ attempts: [{ id: 'a1', skill: 'reading', correct: 1, total: 1, at: '2026-12-05T10:00:00.000Z', date: '2026-12-05' }], vocab: richVocab }),
+    S.normalizeState({ attempts: [{ id: 'a2', skill: 'reading', correct: 0, total: 1, at: '2026-12-06T10:00:00.000Z', date: '2026-12-06' }] }));
+  assert.strictEqual(merged.attempts.length, 2);
+  assert.strictEqual(Object.keys(merged.vocab.cards).length, 1);
+  console.log('PASS mergeStates 并集合并');
 
   console.log('\nSTORAGE PASS');
 }

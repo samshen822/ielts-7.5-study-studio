@@ -52,7 +52,7 @@ async function run() {
   await page.goto(baseURL,{waitUntil:'domcontentloaded'});
   await waitStorageReady(page);
   await waitVisible(page,'#page-home','首页首次加载且无空白页面');
-  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.3.0')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.3.0 且数据库状态不卡住');
+  await waitUntil(page,async()=>{const t=await text(page.locator('.sidebar-foot').first());return t.includes('v0.4.0')&&t.includes('IndexedDB')&&!t.includes('正在打开本地数据库')&&!t.includes('本地数据库连接中')},'侧栏显示 v0.4.0 且数据库状态不卡住');
   await waitVisible(page,'#home-due-wrong','首页突出到期错题数');
   await waitUntil(page,async()=>await page.locator('.roadmap-month').count()===12,'首页启动时渲染12个月路线图数据');
   await waitText(page,'#band-score-result','Overall 7.5','显示默认 Overall 分数演算');
@@ -113,9 +113,9 @@ async function run() {
   await waitText(page,'#study-tools','E2E错题知识点','错题手动添加至本地复盘队列');
   await page.locator('[data-review-done]').first().click();await waitUntil(page,async()=>await page.locator('.study-item.is-reviewed').count()>=1,'错题项目可标记已复习并按间隔排期');
   await page.locator('#vocab-word').fill('allocate resources');await page.locator('#vocab-meaning').fill('分配资源');await page.locator('#vocab-note').fill('原创例句来源自记');await page.locator('#vocab-add-form button[type=submit]').first().click();
-  await waitUntil(page,()=>page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-vocab-deck-v1')||'[]').some(card=>card.word==='allocate resources'&&card.meaning==='分配资源'&&card.note==='原创例句来源自记')),'个人词汇卡可保存英文、释义和备注');
+  await waitUntil(page,()=>page.evaluate(()=>(JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').vocabDeck||[]).some(card=>card.word==='allocate resources'&&card.meaning==='分配资源'&&card.note==='原创例句来源自记')),'个人词汇卡可保存英文、释义和备注');
   await page.locator('.all-vocab summary').first().click();await waitText(page,'.all-vocab','allocate resources','词卡列表可查看自建词汇');
-  await page.locator('[data-vocab-rate="known"]').first().click();await waitUntil(page,()=>page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-vocab-deck-v1')||'[]').find(card=>card.word==='allocate resources')?.level===1),'词卡可按自评结果进入下一间隔复习');
+  await page.locator('[data-vocab-rate="known"]').first().click();await waitUntil(page,()=>page.evaluate(()=>(JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').vocabDeck||[]).find(card=>card.word==='allocate resources')?.level===1),'词卡可按自评结果进入下一间隔复习');
   const studyDownloadPromise=page.waitForEvent('download');await page.locator('#study-export').click();const studyDownload=await studyDownloadPromise;check(studyDownload.suggestedFilename()==='ielts-personal-review.json','错题与词卡支持本地 JSON 导出');
 
   const downloadPromise=page.waitForEvent('download');
@@ -125,7 +125,7 @@ async function run() {
   const backupPath=path.join('/tmp',`ielts-e2e-backup-${process.pid}.json`);await download.saveAs(backupPath);
   const backup=JSON.parse(fs.readFileSync(backupPath,'utf8'));
   check(backup.selectedMonth===1&&Array.isArray(backup.doneDays)&&backup.plan.length===7&&Array.isArray(backup.reviewQueue)&&backup.reviewQueue.some(item=>item.title.includes('E2E错题知识点'))&&Array.isArray(backup.vocabDeck)&&backup.vocabDeck.some(card=>card.word==='allocate resources'),'JSON 备份包含计划、完成记录、错题与个人词卡');fs.unlinkSync(backupPath);
-  check(backup.version==='0.3.0'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.3.0 完整备份含版本/作者/校验和/答题尝试');
+  check(backup.version==='0.4.0'&&backup.author==='@Sam'&&typeof backup.checksum==='string'&&backup.data&&Array.isArray(backup.data.attempts),'v0.4.0 完整备份含版本/作者/校验和/答题尝试');
   await waitText(page,'#page-progress [data-storage-status]','IndexedDB','页面显示 IndexedDB 落库状态与最后保存时间');
   await waitUntil(page,()=>page.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('ielts-7.5-study-studio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const value=await new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get('state-v1');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return !!value&&Array.isArray(value.sessions)&&Array.isArray(value.attempts)}),'状态已落库 IndexedDB 主存储');
   await waitUntil(page,async()=>{const t=await text(page.locator('#analytics').first());return t.includes('总览统计')&&t.includes('练习热力图')&&t.includes('成就与目标')},'学习记录页含总览统计/热力图/成就目标');
@@ -161,7 +161,7 @@ async function run() {
   await page.locator('#cambridge-key').fill(Array(40).fill('B').join(', '));
   await page.locator('#listen-check-key').click();
   await waitText(page,'#listen-result','匹配 1/40','听力答案 key 支持40题并逐题对照');
-  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-cambridge-companion-v1')||'{}').answers?.[0]==='B'}catch{return false}}),'听力答题卡、书册/Test和答案 key 留在本地');
+  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').cambridge?.answers?.[0]==='B'}catch{return false}}),'听力答题卡、书册/Test和答案 key 留在本地');
   await page.locator('#cambridge-section').selectOption('3');
   await waitUntil(page,async()=>await page.locator('[data-listen-section]:visible').count()===1&&await page.locator('[data-listen-section="3"] [data-listen-answer]').count()===10,'听力单节筛选只显示目标 Section');
   await page.locator('#listen-timer-start').first().click();await waitText(page,'#listen-timer-display','剩余时间','听力30分钟计时可启动');await page.locator('#listen-timer-reset').first().click();
@@ -177,7 +177,7 @@ async function run() {
   const draft='The proportion of public transport users rose steadily between 2010 and 2020.';
   await page.locator('#essay-academic1').fill(draft);
   await waitUntil(page,async()=>(await text(page.locator('#word-count-academic1').first())).startsWith('12/150'),'写作字数统计随输入更新');
-  await waitUntil(page,()=>page.evaluate(expected=>{try{return JSON.parse(localStorage.getItem('ielts-writing-drafts-v1')||'{}').academic1===expected}catch{return false}},draft),'写作草稿输入后自动保存');
+  await waitUntil(page,()=>page.evaluate(expected=>{try{return JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').writing?.drafts?.academic1===expected}catch{return false}},draft),'写作草稿输入后自动保存');
   await page.locator('#writing-start').first().click();await waitText(page,'#writing-timer-display','计时中','写作倒计时可开始');await page.locator('#writing-stop').first().click();await waitText(page,'#writing-timer-display','已暂停','写作倒计时可暂停');
   await page.locator('[data-writing-view="full"]').first().click();
   await waitUntil(page,async()=>await page.locator('#essay-academic1').count()===1&&await page.locator('#essay-task2').count()===1,'完整写作模拟同时显示两任务编辑区');
@@ -214,13 +214,13 @@ async function run() {
   await page.reload();await waitStorageReady(page);await page.getByRole('button',{name:/练习中心/}).first().click();await page.getByRole('button',{name:/阅读 Reading/}).first().click();
   await page.locator('#session-minutes').fill('25');await page.locator('#session-note').fill('E2E记录备注');await page.locator('#save-session').click();
   await waitText(page,'#toast','练习已记录','学习记录保存成功提示');
-  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-prep-studio-v1')||'{}').sessions?.[0]?.minutes===25}catch{return false}}),'练习记录分钟数保存在localStorage');
-  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-prep-studio-v1')||'{}').sessions?.[0]?.note==='E2E记录备注'}catch{return false}}),'练习备注本地保存');
+  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').sessions?.[0]?.minutes===25}catch{return false}}),'练习记录分钟数保存在localStorage');
+  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').sessions?.[0]?.note==='E2E记录备注'}catch{return false}}),'练习备注本地保存');
   await waitUntil(page,()=>page.evaluate(()=>{try{const s=JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').sessions?.[0];return !!s&&!!s.startedAt&&!!s.endedAt&&Number.isInteger(s.durationSec)}catch{return false}}),'练习记录含开始/结束时间与实际用时并落库');
   await page.getByRole('button',{name:/学习记录/}).first().click();
   await waitText(page,'#history-list','E2E记录备注','练习记录出现在历史页面');
   page.once('dialog',dialog=>dialog.accept());await page.locator('#clear-history').first().click();
-  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-prep-studio-v1')||'{}').sessions?.length===0}catch{return false}}),'清空记录确认后清除练习记录');
+  await waitUntil(page,()=>page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('ielts-study-studio-v0.1-state')||'{}').sessions?.length===0}catch{return false}}),'清空记录确认后清除练习记录');
 
 
   await page.getByRole('button',{name:'字 单词',exact:true}).click();

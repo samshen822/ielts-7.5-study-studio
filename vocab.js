@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.3.0 — vocabulary module (author: @Sam).
+ * IELTS 7.5 Study Studio v0.4.0 — vocabulary module (author: @Sam).
  *
  * Integration contract (main app):
  *   1. Load the manifest first:  window.IELTS_VOCAB_MANIFEST =
@@ -23,12 +23,27 @@
  *      also passed as an argument for hosts that prefer it. speak(text, rate)
  *      MUST honour `rate` (0.65 slow / 0.95 normal for phrases) — wrapping
  *      app.js speakText() as-is is not enough because it ignores rate.
- *      Without a host, state falls back to localStorage and TTS uses the
- *      built-in speechSynthesis. A localStorage mirror is always kept as a
- *      safety net (e.g. if the host persistence layer drops unknown fields).
- *   4. window.IELTSVocab = { mount(root), render(), load() }
+ *      The host state is authoritative whenever getState() returns an
+ *      object: this module never resurrects progress from its own
+ *      localStorage mirror over the host (e.g. after a backup import), and
+ *      it clears that mirror instead of keeping a duplicate full copy.
+ *      The mirror is only used standalone (no host), where it is the sole
+ *      persistence; write failures there are surfaced, not swallowed.
+ *      Without a host, TTS uses the built-in speechSynthesis.
+ *   4. window.IELTSVocab = { mount(root), render(), load(), remount(root?),
+ *        reset(), getDueCount(), getReminderData() }
  *      load() returns a Promise resolving to the loaded word array (partial
  *      results resolve too; failures are shown in the UI with a retry).
+ *      After the host replaces its state (backup import / clear), call
+ *      remount() (rebuild UI from host state) or reset() (re-read host
+ *      state, drop the in-memory session); neither deletes host progress —
+ *      to wipe progress, replace the host vocab with an empty one first,
+ *      then call reset()/remount(). getDueCount()/getReminderData() expose
+ *      due/wrong counts for the reminder centre without opening this page
+ *      (they work from card state even before the lexicon shards load).
+ *      Phrases are lazy: word cards render first, then the phrase list is
+ *      rendered (and vocab-phrases.js fetched, unless already present or
+ *      manifest.phrasesUrl says otherwise) on idle, never blocking words.
  *
  * Vocab state shape (state.vocab):
  *   { cards: { id: {status:'new'|'learning'|'mastered', fav, hard, wrong,
@@ -39,6 +54,13 @@
  *     settings: { newPerDay: 22 } }
  *   correct/wrong counters are per answered step (choice / spelling / cloze);
  *   daily.new / daily.review count cards completed (rated) that day.
+ *   One interval口径 everywhere (LADDER 0/1/3/7/14/30/60 days): any wrong
+ *   step or a 不认识 rating is a lapse — interval resets to 0 and due is
+ *   10 minutes later (relearn today); due/last keep full ISO date-times.
+ *   The wrong book holds cards with wrong > 0 that are not yet mastered;
+ *   reaching mastered (interval >= 30) exits it, a later lapse re-enters.
+ *   Phrase-cloze misses queue as cards keyed 'phrase:<phraseId>' with the
+ *   same lapse/advance rules, counted separately from word cards.
  */
 (function (global) {
   var MIRROR_KEY = 'ielts-vocab-v030-v1';
@@ -68,10 +90,18 @@
     return dateKey(new Date(p[0], p[1] - 1, p[2] + days));
   }
   function parseTime(v) {
-    if (v == null) return null;
+    if (v == null || v === '') return null;
     if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    // Legacy date-only values mean local midnight, not UTC midnight.
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v).trim());
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
     var t = new Date(v).getTime();
     return Number.isFinite(t) ? t : null;
+  }
+  // Keep the full date-time (时分) as an ISO string; never truncate to a date.
+  function normalizeDateTime(v) {
+    var t = parseTime(v);
+    return t == null ? null : new Date(t).toISOString();
   }
   function hashCode(s) {
     var h = 2166136261;
@@ -111,6 +141,16 @@
   var shardOrder = [];       // urls in manifest order
   var vocab = null;          // resolved state.vocab object (mutated in place)
   var hostStateRef = null;   // object returned by host.getState(), if any
+  var hostVocabRef = null;   // raw host vocab object last adopted (import detector)
+  var hostAuthoritative = false; // host getState() returned an object
+  var hostCanSave = false;   // host provides saveState()
+  var saveError = '';        // last persistence failure, shown in the UI
+  var phrasesRendered = false;   // phrase list rendered at least once
+  var phraseRenderScheduled = false;
+  var phrasesLoadPromise = null;
+  var phraseLoadError = '';
+  var phraseAttempts = {};   // phraseId -> {wrongCounted, correctCounted}
+  var lastRateAt = 0;        // 防连点 time window for rate/skip
   var session = null;        // active study session
   var autoStarted = false;
   var shadowTimer = null;    // {phraseId, startedAt, handle}
@@ -141,9 +181,9 @@
           status: ['new', 'learning', 'mastered'].indexOf(c.status) >= 0 ? c.status : 'learning',
           fav: c.fav === true, hard: c.hard === true,
           wrong: Math.max(0, Math.round(num(c.wrong))),
-          due: c.due == null ? null : c.due,
+          due: normalizeDateTime(c.due),
           interval: Math.max(0, num(c.interval)),
-          last: c.last == null ? null : c.last,
+          last: normalizeDateTime(c.last),
           seen: Math.max(0, Math.round(num(c.seen))),
           correct: Math.max(0, Math.round(num(c.correct)))
         };
@@ -174,72 +214,120 @@
       return raw ? normalizeVocab(JSON.parse(raw)) : null;
     } catch (_) { return null; }
   }
+  function clearMirror() {
+    try {
+      if (global.localStorage) global.localStorage.removeItem(MIRROR_KEY);
+    } catch (_) { /* host stays authoritative; mirror is never read over it */ }
+  }
+  // Standalone-only persistence. Returns false (and records a visible
+  // saveError) instead of silently swallowing quota/private-mode failures.
   function writeMirror() {
     try {
-      if (global.localStorage) global.localStorage.setItem(MIRROR_KEY, JSON.stringify(vocab));
-    } catch (_) { /* quota / private mode: host state remains primary */ }
+      if (!global.localStorage) throw new Error('localStorage unavailable');
+      global.localStorage.setItem(MIRROR_KEY, JSON.stringify(vocab));
+      return true;
+    } catch (_) {
+      if (!saveError) {
+        notify('单词进度本地保存失败（存储空间不足），请导出备份或清理浏览器存储。');
+      }
+      saveError = '本地保存失败';
+      return false;
+    }
   }
-  function cardCount(v) { return v ? Object.keys(v.cards).length : 0; }
-
-  // Resolve the live vocab object. Prefer the host's object (mutated in
-  // place so saveState() persists it); adopt the localStorage mirror when it
-  // clearly holds more progress (host missing, or host persistence dropped
-  // state.vocab). The richer of the two wins, by card count then updatedAt.
-  function resolveVocab() {
+  function readHost() {
     var h = host();
-    var hostVocab = null;
-    hostStateRef = null;
-    if (h && typeof h.getState === 'function') {
-      try {
-        var s = h.getState();
-        if (isObj(s)) {
-          hostStateRef = s;
-          if (isObj(s.vocab)) hostVocab = s.vocab;
-          else if (isObj(s.cards)) hostVocab = s; // host returned vocab itself
-        }
-      } catch (_) { /* fall through to mirror */ }
-    }
-    var mirror = readMirror();
-    var chosen;
-    if (hostVocab && mirror) {
-      var hostCards = cardCount(normalizeVocab(hostVocab));
-      var mirrorCards = cardCount(mirror);
-      var mirrorNewer = String(mirror.updatedAt || '') > String(hostVocab.updatedAt || '');
-      chosen = (mirrorCards > hostCards || (mirrorCards === hostCards && mirrorNewer && mirrorCards > 0))
-        ? mirror : normalizeVocab(hostVocab);
-    } else if (hostVocab) {
-      chosen = normalizeVocab(hostVocab);
+    if (!h || typeof h.getState !== 'function') return null;
+    try {
+      var state = h.getState();
+      return isObj(state) ? state : null;
+    } catch (_) { return null; }
+  }
+  function rawHostVocab(state) {
+    if (!state) return null;
+    if (isObj(state.vocab)) return state.vocab;
+    if (isObj(state.cards)) return state; // host returned vocab itself
+    return null;
+  }
+
+  // Resolve the live vocab object. A host that returns a state object is
+  // authoritative — even when its vocab is empty (fresh import / cleared
+  // progress) — so the localStorage mirror can never resurrect old cards
+  // over it; the mirror is cleared and no duplicate full copy is kept.
+  // Only standalone use (no host state) reads/writes the mirror.
+  function resolveVocab() {
+    var state = readHost();
+    hostStateRef = state;
+    hostAuthoritative = !!state;
+    var h = host();
+    hostCanSave = !!(h && typeof h.saveState === 'function');
+    if (state) {
+      var raw = rawHostVocab(state);
+      vocab = normalizeVocab(raw);
+      pushToHost();
+      // Remember the exact object the host now holds so a later import
+      // (host swaps in a different vocab object) is detectable.
+      hostVocabRef = isObj(state.vocab) ? state.vocab : raw;
+      if (hostCanSave) clearMirror();
     } else {
-      chosen = mirror || emptyVocab();
+      hostVocabRef = null;
+      vocab = readMirror() || emptyVocab();
     }
-    vocab = chosen;
-    pushToHost();
     return vocab;
   }
   function pushToHost() {
-    var h = host();
-    if (!h || !vocab) return;
-    if (hostStateRef && isObj(hostStateRef) && !isObj(hostStateRef.cards)) {
-      hostStateRef.vocab = vocab;
-    }
+    if (!vocab || !hostStateRef || !isObj(hostStateRef)) return;
+    if (!isObj(hostStateRef.cards)) hostStateRef.vocab = vocab;
   }
-  function syncHost() {
-    var h = host();
-    if (!h || typeof h.getState !== 'function') return;
-    try {
-      var s = h.getState();
-      if (isObj(s) && s !== hostStateRef) resolveVocab();
-    } catch (_) { /* keep current vocab */ }
+  // Detect the host replacing its state behind our back (backup import
+  // swaps vocabHostState.vocab; a new getState() object counts too) and
+  // re-adopt the host copy. Returns true when state was re-resolved.
+  function syncHost(clearSession) {
+    var state = readHost();
+    if (!state) {
+      if (hostAuthoritative) { resolveVocab(); return 'replaced'; }
+      return false;
+    }
+    var raw = rawHostVocab(state);
+    if (raw && (raw === hostVocabRef || raw === vocab)) {
+      // Same vocab object (host may return a fresh wrapper, or may have
+      // adopted the object we handed to saveState): nothing was replaced.
+      hostStateRef = state;
+      hostVocabRef = raw;
+      hostAuthoritative = true;
+      var h = host();
+      hostCanSave = !!(h && typeof h.saveState === 'function');
+      return false;
+    }
+    if (!raw && hostAuthoritative && vocab) {
+      // Host wrapper without a vocab field: keep ours rather than wiping
+      // progress on an unstable host; explicit remount()/reset() still
+      // re-reads the host as authoritative (including an empty vocab).
+      hostStateRef = state;
+      pushToHost();
+      hostVocabRef = isObj(state.vocab) ? state.vocab : hostVocabRef;
+      return false;
+    }
+    resolveVocab();
+    if (clearSession) { session = null; autoStarted = false; }
+    return 'replaced';
   }
   function save() {
     if (!vocab) return;
-    syncHost();
+    // If the host state was replaced (import), the pending mutation sits
+    // on the stale object: drop it rather than pushing it over the import.
+    if (syncHost(false)) return;
     vocab.updatedAt = new Date().toISOString();
-    writeMirror();
-    var h = host();
-    if (h && typeof h.saveState === 'function') {
+    if (hostAuthoritative && hostCanSave) {
       pushToHost();
-      try { h.saveState(hostStateRef || vocab); } catch (_) { /* mirror already saved */ }
+      try {
+        host().saveState(hostStateRef || vocab);
+        saveError = '';
+      } catch (_) {
+        if (!saveError) notify('单词进度保存失败，请导出备份后重试。');
+        saveError = '保存失败';
+      }
+    } else if (writeMirror()) {
+      saveError = '';
     }
   }
   function V() { return vocab || resolveVocab(); }
@@ -438,11 +526,8 @@
       } else {
         loadState = 'ready';
       }
-      // Optional phrase shard declared on the manifest.
-      var phrasesUrl = str(m.phrasesUrl || m.phrases);
-      if (phrasesUrl && !phrases().length) {
-        try { await loadScript(phrasesUrl); } catch (_) { /* phrases are optional */ }
-      }
+      // Phrases load lazily on idle after words render (see
+      // schedulePhraseRender); never block the word cards on them.
       afterLoad();
       return words;
     })();
@@ -453,33 +538,46 @@
     renderFilters();
     if (!autoStarted && words.length && !session) {
       autoStarted = true;
-      startSession('today', { silent: true });
+      startSession('today', { silent: true, noRender: true });
     }
     render();
+    schedulePhraseRender();
   }
 
   /* ---------------- stats & queues ---------------- */
   function isSeen(id) { var c = cardOf(id); return !!c && c.seen > 0; }
-  function isDue(id, now) {
-    var c = cardOf(id);
-    if (!c || c.seen === 0) return false;
+  function isPhraseCardId(id) { return String(id).indexOf('phrase:') === 0; }
+  function isDueCard(c, now) {
+    if (!c || (c.seen === 0 && c.wrong === 0)) return false;
     var due = parseTime(c.due);
     return due != null && due <= (now || Date.now());
   }
+  function isDue(id, now) { return isDueCard(cardOf(id), now); }
+  // Wrong-book membership: outstanding misses not yet mastered. Reaching
+  // mastered exits the book; a later lapse (status back to learning)
+  // re-enters it. The cumulative wrong counter itself is kept for stats.
+  function isWrongCard(c) { return !!c && c.wrong > 0 && c.status !== 'mastered'; }
   function computeStats() {
     var v = V();
     var now = Date.now();
     var total = words.length || num(manifest() && manifest().total);
     var mastered = 0, learning = 0, due = 0, wrong = 0, favHard = 0, seenCount = 0;
-    words.forEach(function (w) {
-      var c = v.cards[w.id];
-      if (!c) return;
+    var phraseDue = 0, phraseWrong = 0;
+    // Card-based (not word-list-based) so reminder counts are correct even
+    // before the lexicon shards have loaded.
+    Object.keys(v.cards).forEach(function (id) {
+      var c = v.cards[id];
+      if (isPhraseCardId(id)) {
+        if (isDueCard(c, now)) phraseDue++;
+        if (isWrongCard(c)) phraseWrong++;
+        return;
+      }
       if (c.seen > 0) {
         seenCount++;
         if (c.status === 'mastered') mastered++; else learning++;
       }
-      if (isDue(w.id, now)) due++;
-      if (c.wrong > 0) wrong++;
+      if (isDueCard(c, now)) due++;
+      if (isWrongCard(c)) wrong++;
       if (c.fav || c.hard) favHard++;
     });
     var daily = v.daily[dateKey()] || { new: 0, review: 0, correct: 0, wrong: 0 };
@@ -490,6 +588,7 @@
     return {
       total: total, mastered: mastered, learning: learning, unseen: unseen,
       seenCount: seenCount, due: due, wrong: wrong, favHard: favHard,
+      phraseDue: phraseDue, phraseWrong: phraseWrong,
       daily: daily, quota: quota, newRemaining: newRemaining,
       streak: effectiveStreak(), daysLeft: daysLeft,
       finishDate: daysLeft ? addDaysKey(dateKey(), daysLeft - 1) : null
@@ -509,7 +608,7 @@
     if (mode === 'new') return newIds;
     if (mode === 'due') return dueIds;
     if (mode === 'wrong') {
-      return words.filter(function (w) { var c = cardOf(w.id); return c && c.wrong > 0; })
+      return words.filter(function (w) { return isWrongCard(cardOf(w.id)); })
         .sort(function (a, b) { return cardOf(b.id).wrong - cardOf(a.id).wrong; })
         .map(function (w) { return w.id; });
     }
@@ -540,12 +639,12 @@
           : mode === 'fav' ? '还没有收藏或标记难词。'
           : '今日新词已学完，明天继续。');
       }
-      render();
+      if (!opts.noRender) render();
       return;
     }
     session = { mode: mode, queue: queue, idx: 0, done: 0, current: null };
     initCurrent();
-    render();
+    if (!opts.noRender) render();
   }
   function currentWord() {
     if (!session || !session.current) return null;
@@ -606,6 +705,14 @@
     };
     ui.selectedId = id;
   }
+  // Single lapse口径 for word steps, ratings and phrase cloze: interval
+  // resets to LADDER[0] and the card is due again in 10 minutes.
+  function applyLapse(card) {
+    card.interval = 0;
+    card.status = 'learning';
+    card.last = new Date().toISOString();
+    card.due = new Date(Date.now() + 10 * 60000).toISOString();
+  }
   function recordAnswer(correct) {
     var cur = session && session.current;
     if (!cur) return;
@@ -613,22 +720,30 @@
     var daily = todayDaily();
     if (card.status === 'new') card.status = 'learning';
     if (correct) { card.correct++; daily.correct++; }
-    else { card.wrong++; daily.wrong++; cur.errors++; }
+    else {
+      card.wrong++; daily.wrong++; cur.errors++;
+      // Queue the miss immediately (wrong book + due), even if the user
+      // abandons the session before the rating step.
+      applyLapse(card);
+    }
     save();
   }
   function nextInterval(interval, rating, hadError) {
-    var eff = rating;
-    if (hadError && eff > 1) eff = 1; // any wrong step caps the rating
+    // Any wrong step is a lapse, same as rating 不认识: back to LADDER[0].
+    if (hadError || rating === 0) return 0;
     var idx = 0;
     LADDER.forEach(function (d, i) { if (interval >= d) idx = i; });
-    if (eff === 0) return 0;
-    if (eff === 1) return LADDER[Math.max(1, idx - 1)];
-    if (eff === 2) return LADDER[Math.min(LADDER.length - 1, idx + 1)];
+    if (rating === 1) return LADDER[Math.max(1, idx - 1)];
+    if (rating === 2) return LADDER[Math.min(LADDER.length - 1, idx + 1)];
     return LADDER[Math.min(LADDER.length - 1, idx + 2)];
   }
   function rate(rating) {
     var cur = session && session.current;
-    if (!cur) return;
+    // 防连点: one rating per card, and no second rating landing on the
+    // next card from the same double-click.
+    if (!cur || cur.rated || Date.now() - lastRateAt < 350) return;
+    cur.rated = true;
+    lastRateAt = Date.now();
     var card = ensureCard(cur.id);
     var wasNew = card.seen === 0;
     var hadError = cur.errors > 0;
@@ -661,7 +776,10 @@
     render();
   }
   function skipCurrent() {
-    if (!session) return;
+    if (!session || !session.current || session.current.rated
+        || Date.now() - lastRateAt < 350) return;
+    session.current.rated = true; // 防连点: one skip per card
+    lastRateAt = Date.now();
     session.idx++;
     if (session.idx >= session.queue.length) { session = null; render(); return; }
     initCurrent();
@@ -862,6 +980,7 @@
         + (m && m.version ? ' · 词库 v' + m.version : '')
         + (loadError ? ' · ' + loadError : '');
     } else el.textContent = '词库待加载';
+    if (saveError) el.textContent += ' · ' + saveError + '，请导出备份';
     var retry = $('#vocab-retry');
     if (retry) retry.hidden = !(loadState === 'error' || loadError);
   }
@@ -1071,6 +1190,7 @@
       var btn = $('#vocab-rate-' + r);
       if (!btn) return;
       var next = nextInterval(interval, r, cur.errors > 0);
+      btn.disabled = !!cur.rated;
       btn.innerHTML = label + '<small>'
         + (next === 0 ? '今天再练' : next + ' 天后复习') + '</small>';
     });
@@ -1136,7 +1256,7 @@
     var c = cardOf(w.id);
     var s = statusOf(w);
     var label = s === 'mastered' ? '已掌握' : s === 'learning' ? '学习中' : '未学';
-    if (c && c.wrong > 0) label += ' · 错 ' + c.wrong;
+    if (isWrongCard(c)) label += ' · 错 ' + c.wrong;
     if (isDue(w.id)) label += ' · 到期';
     return label;
   }
@@ -1149,7 +1269,7 @@
       if (ui.status) {
         var c = cardOf(w.id);
         if (ui.status === 'due') { if (!isDue(w.id)) return false; }
-        else if (ui.status === 'wrong') { if (!c || c.wrong === 0) return false; }
+        else if (ui.status === 'wrong') { if (!isWrongCard(c)) return false; }
         else if (ui.status === 'fav') { if (!c || !c.fav) return false; }
         else if (ui.status === 'hard') { if (!c || !c.hard) return false; }
         else if (statusOf(w) !== ui.status) return false;
@@ -1217,7 +1337,7 @@
     ui.selectedId = w.id;
     var c = cardOf(w.id);
     var dueText = c && parseTime(c.due)
-      ? new Date(parseTime(c.due)).toLocaleDateString('zh-CN') : '—';
+      ? new Date(parseTime(c.due)).toLocaleString('zh-CN', { hour12: false }) : '—';
     box.innerHTML = '<div class="vocab-detail-head"><div>'
       + '<span class="vocab-eyebrow">词条详情</span>'
       + '<h4>' + esc(w.w) + ' <span class="vocab-item-ipa">' + esc(w.ipa) + ' ' + esc(w.pos) + '</span></h4>'
@@ -1300,9 +1420,44 @@
       return p.type === ui.phraseType;
     });
   }
+  // Phrase list renders (and its data file loads) only on idle after the
+  // word cards are on screen, so it never blocks entering the vocab page.
+  function ensurePhrases() {
+    if (phrases().length) return Promise.resolve(phrases());
+    if (phrasesLoadPromise) return phrasesLoadPromise;
+    var m = manifest();
+    var url = str(m && (m.phrasesUrl || m.phrases)) || (m ? 'vocab-phrases.js' : '');
+    if (!url) return Promise.resolve(phrases());
+    phrasesLoadPromise = loadScript(url)
+      .then(function () { phraseLoadError = ''; return phrases(); })
+      .catch(function () {
+        phrasesLoadPromise = null; // allow a later retry
+        phraseLoadError = '短句加载失败，可刷新重试';
+        return phrases();
+      });
+    return phrasesLoadPromise;
+  }
+  function schedulePhraseRender() {
+    if (!rootEl || phrasesRendered || phraseRenderScheduled) return;
+    if (loadState !== 'ready' && loadState !== 'error') return;
+    phraseRenderScheduled = true;
+    var run = function () {
+      phraseRenderScheduled = false;
+      if (!rootEl || phrasesRendered) return;
+      ensurePhrases().then(function () {
+        if (rootEl && !phrasesRendered) renderPhrases();
+      });
+    };
+    if (typeof global.requestIdleCallback === 'function') {
+      global.requestIdleCallback(run, { timeout: 800 });
+    } else {
+      setTimeout(run, 50);
+    }
+  }
   function renderPhrases() {
     var box = $('#vocab-phrase-list');
     if (!box) return;
+    phrasesRendered = true;
     var list = filteredPhrases();
     var pages = Math.max(1, Math.ceil(list.length / PHRASE_PAGE_SIZE));
     if (ui.phrasePage > pages) ui.phrasePage = pages;
@@ -1311,9 +1466,11 @@
     var pageItems = list.slice(start, start + PHRASE_PAGE_SIZE);
     var info = $('#vocab-phrase-info');
     if (info) {
+      var phraseWrong = computeStats().phraseWrong;
       info.textContent = phrases().length
         ? '共 ' + phrases().length + ' 句 · 筛选出 ' + list.length + ' 句'
-        : '';
+          + (phraseWrong ? ' · 短句复习 ' + phraseWrong + ' 句' : '')
+        : phraseLoadError;
     }
     if (!pageItems.length) {
       box.innerHTML = '<p class="vocab-empty">短句数据尚未加载（window.IELTS_VOCAB_PHRASES）。</p>';
@@ -1447,15 +1604,49 @@
     var fb = rootEl.querySelector(attrSel('data-vocab-phrase-feedback', id));
     var cloze = phraseCloze(p);
     var ok = normAnswer(input ? input.value : '') === normAnswer(cloze.answers.join(' '));
-    if (fb) {
-      fb.innerHTML = ok
-        ? '<span class="vocab-ok">填对了，跟读一遍巩固连读。</span>'
-        : '<span class="vocab-bad">不对。</span> 空缺词是：<b>' + esc(cloze.answers.join(' ')) + '</b>';
+    var attempt = phraseAttempts[String(id)]
+      || (phraseAttempts[String(id)] = { wrongCounted: false, correctCounted: false });
+    if (ok) {
+      if (fb) {
+        fb.innerHTML = '<span class="vocab-ok">填对了，跟读一遍巩固连读。</span>';
+      }
+      if (!attempt.correctCounted) {
+        attempt.correctCounted = true;
+        attempt.wrongCounted = false;
+        var existing = cardOf('phrase:' + id);
+        if (existing && isWrongCard(existing)) {
+          // Advance along the same LADDER; mastered exits the queue.
+          var next = nextInterval(existing.interval, 2, false);
+          existing.interval = next;
+          existing.seen++;
+          existing.correct++;
+          existing.last = new Date().toISOString();
+          existing.due = new Date(Date.now() + next * DAY_MS).toISOString();
+          existing.status = next >= 30 ? 'mastered' : 'learning';
+          todayDaily().correct++;
+        }
+        touchStreak(); save(); renderStats();
+      }
+    } else {
+      if (fb) {
+        fb.innerHTML = '<span class="vocab-bad">不对，已进短句复习队列。</span> 空缺词是：<b>'
+          + esc(cloze.answers.join(' ')) + '</b>';
+      }
+      if (!attempt.wrongCounted) {
+        attempt.wrongCounted = true;
+        attempt.correctCounted = false;
+        var card = ensureCard('phrase:' + id);
+        card.wrong++;
+        card.seen++;
+        todayDaily().wrong++;
+        applyLapse(card); // same口径 as word misses: due in 10 minutes
+        touchStreak(); save(); renderStats();
+      }
     }
-    if (ok) { touchStreak(); save(); renderStats(); }
   }
 
   function onClick(event) {
+    if (event.currentTarget && event.currentTarget !== rootEl) return;
     var t = event.target;
     var closest = function (sel) { return t.closest ? t.closest(sel) : null; };
     var el;
@@ -1554,6 +1745,7 @@
 
   var searchTimer = null;
   function onInput(event) {
+    if (event.currentTarget && event.currentTarget !== rootEl) return;
     var t = event.target;
     if (t.id === 'vocab-search') {
       clearTimeout(searchTimer);
@@ -1569,6 +1761,7 @@
     }
   }
   function onChange(event) {
+    if (event.currentTarget && event.currentTarget !== rootEl) return;
     var t = event.target;
     if (t.id === 'vocab-filter-topic') { ui.topic = t.value; ui.page = 1; renderList(); }
     else if (t.id === 'vocab-filter-level') { ui.level = t.value; ui.page = 1; renderList(); }
@@ -1585,6 +1778,7 @@
     }
   }
   function onKeydown(event) {
+    if (event.currentTarget && event.currentTarget !== rootEl) return;
     var t = event.target;
     if (event.key === 'Enter') {
       if (t.id === 'vocab-spelling-input') { event.preventDefault(); checkSpelling(false); }
@@ -1608,22 +1802,89 @@
   }
 
   /* ---------------- public API ---------------- */
+  function getReminderData() {
+    if (!vocab) resolveVocab(); else syncHost(false);
+    var s = computeStats();
+    return {
+      due: s.due, wrong: s.wrong,
+      phraseDue: s.phraseDue, phraseWrong: s.phraseWrong,
+      totalDue: s.due + s.phraseDue,
+      newRemaining: s.newRemaining, streak: s.streak,
+      dailyNew: s.daily.new, quota: s.quota,
+      updatedAt: V().updatedAt || null
+    };
+  }
+  function getDueCount() { return getReminderData().due; }
   function render() {
     if (!rootEl) return;
-    // Pick up a host that was registered after mount (or replaced state).
-    if (!vocab) resolveVocab(); else syncHost();
+    // Pick up a host registered after mount, or host state replaced by an
+    // import: host wins, the stale session is dropped, mirror stays clear.
+    var replaced = !vocab ? (resolveVocab(), false) : syncHost(true) === 'replaced';
+    if (replaced && words.length && !session) {
+      autoStarted = true;
+      startSession('today', { silent: true, noRender: true });
+    }
     renderLoadStatus();
     renderStats();
     renderSession();
     renderList();
     renderDetail();
-    renderPhrases();
+    if (phrasesRendered) renderPhrases(); else schedulePhraseRender();
+  }
+  function resetUiState() {
+    session = null;
+    autoStarted = false;
+    stopShadow();
+    phraseAttempts = {};
+    ui = {
+      query: '', topic: '', level: '', week: '', status: '', page: 1,
+      phraseType: '', phrasePage: 1, selectedId: ''
+    };
+  }
+  // Re-read host state as authoritative (clears the own mirror, drops the
+  // in-memory session) and re-render. Call after a backup import / clear.
+  // Does not delete host progress by itself.
+  function reset() {
+    resetUiState();
+    resolveVocab();
+    if (rootEl && words.length) {
+      autoStarted = true;
+      startSession('today', { silent: true, noRender: true });
+    }
+    render();
+    return getReminderData();
+  }
+  // Full remount: reset() plus a fresh skeleton (optionally on a new root).
+  function remount(root) {
+    var target = root || rootEl;
+    if (!target) return reset();
+    var sameRoot = target === rootEl && !!target.querySelector('.vocab-app');
+    resetUiState();
+    phrasesRendered = false;
+    rootEl = target;
+    resolveVocab();
+    rootEl.innerHTML = skeletonHTML();
+    if (!sameRoot) {
+      rootEl.addEventListener('click', onClick);
+      rootEl.addEventListener('input', onInput);
+      rootEl.addEventListener('change', onChange);
+      rootEl.addEventListener('keydown', onKeydown);
+    }
+    renderFilters();
+    if (words.length) {
+      autoStarted = true;
+      startSession('today', { silent: true, noRender: true });
+    }
+    render();
+    load();
+    return getReminderData();
   }
   function mount(root) {
     if (!root) return;
     if (rootEl === root && root.querySelector('.vocab-app')) { render(); return; }
     stopShadow();
     rootEl = root;
+    phrasesRendered = false;
     resolveVocab();
     rootEl.innerHTML = skeletonHTML();
     rootEl.addEventListener('click', onClick);
@@ -1635,7 +1896,11 @@
     load();
   }
 
-  global.IELTSVocab = { mount: mount, render: render, load: load };
+  global.IELTSVocab = {
+    mount: mount, render: render, load: load,
+    remount: remount, reset: reset,
+    getDueCount: getDueCount, getReminderData: getReminderData
+  };
 
   // Convenience: auto-mount when the host page provides a container.
   function autoMount() {

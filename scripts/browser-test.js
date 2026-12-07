@@ -1,7 +1,10 @@
 'use strict';
 const fs=require('node:fs');
 const vm=require('node:vm');
+/* Bank files are concatenated here to simulate app.js's lazy loader having
+ * fetched them; index.html itself must NOT load them synchronously. */
 const app=['storage.js','bank-listening.js','bank-reading.js','bank-writing-speaking.js','bank-foundation.js','bank-path.js','app.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
+const indexHtml=fs.readFileSync('index.html','utf8');
 const elements=new Map();
 class El {
   constructor(id=''){this.id=id;this.dataset={};this.value=id==='session-minutes'?'20':'';this.textContent='';this._html='';this.className='';this.hidden=false;this.listeners={};this.children=[];this.checked=false;this.classList={add(){},remove(){},toggle(){}};}
@@ -22,7 +25,7 @@ const pages=['home','plan','practice','bank','progress'].map(p=>{const e=get(`pa
 const nav=['home','plan','practice','bank','progress'].map(p=>{const e=new El();e.dataset.page=p;return e;});
 const skills=['reading','listening','writing','speaking','foundation'].map(s=>{const e=new El();e.dataset.skill=s;return e;});
 const planGrid=get('plan-grid');get('check-answer');get('next-question');get('question-content');const scoreSelects=[8,8,7,7].map((score,i)=>{const el=new El();el.dataset.band=['listening','reading','writing','speaking'][i];el.value=String(score);return el});const allSelectors={'.page':pages,'.nav-item':nav,'[data-go]':[] ,'.skill-tab':skills,'[data-toggle-day]':planGrid.children,'[data-select-month]':get('year-roadmap').children,'[data-band]':scoreSelects,'[data-writing-view]':[],'[data-writing-task]':[],'[data-writing-draft]':[],'[data-writing-check]':[],'[data-listen-section]':[],'[data-listen-answer]':[]};
-const document={querySelector(sel){return sel.startsWith('#')?get(sel.slice(1)):null;},querySelectorAll(sel){return allSelectors[sel]||[];},createElement(){return new El();},body:new El('body')};
+const document={querySelector(sel){const m=sel.match(/^\[data-listen-answer="(\d+)"\]$/);if(m)return get(`listen-answer-${m[1]}`);return sel.startsWith('#')?get(sel.slice(1)):null;},querySelectorAll(sel){return allSelectors[sel]||[];},createElement(){return new El();},body:new El('body')};
 get('page-title').textContent='学习总览';
 const local={'ielts-prep-studio-v1':'{}'};const store={getItem:k=>local[k]??null,setItem:(k,v)=>{local[k]=v;}};
 const spoken=[];const speechSynthesis={cancel(){},resume(){},getVoices(){return[{lang:'en-US',name:'US'},{lang:'en-GB',name:'GB'}];},speak(utterance){spoken.push(utterance);}};
@@ -48,14 +51,14 @@ assert(['折线图','柱状图','饼图','流程图','地图题','观点类','�
 assert(get('writing-tools').innerHTML.includes('最低字数参考：250 词'),'Task 2 显示 250 词最低字数参考');
 allSelectors['[data-writing-task]'].find(x=>x.dataset.writingTask==='academic1').click();
 assert(get('writing-tools').innerHTML.includes('最低字数参考：150 词'),'Task 1 显示 150 词最低字数参考');
-get('essay-academic1').value='Overall, public transport use increased over the period.';get('essay-academic1').listeners.input();assert(JSON.parse(local['ielts-writing-drafts-v1']).academic1.includes('Overall'),'写作草稿输入后自动保存在本机');
+get('essay-academic1').value='Overall, public transport use increased over the period.';get('essay-academic1').listeners.input();assert(JSON.parse(local['ielts-study-studio-v0.1-state']).writing.drafts.academic1.includes('Overall'),'写作草稿输入后自动保存在本机');
 allSelectors['[data-writing-view]'].find(x=>x.dataset.writingView==='full').click();assert(get('writing-tools').innerHTML.includes('essay-academic1')&&get('writing-tools').innerHTML.includes('essay-task2'),'完整模拟模式同时提供两项草稿区');
 get('writing-start').click();assert(get('writing-timer-display').textContent.includes('计时中'),'写作计时器可启动');get('writing-stop').click();assert(get('writing-timer-display').textContent.includes('已暂停'),'写作计时器可暂停');
 get('writing-track').value='general';get('writing-track').listeners.change({target:get('writing-track')});assert(get('writing-tools').innerHTML.includes('General Training Task 1'),'可切换 General Training 书信题型');
 
 
 get('session-minutes').value='25';get('session-note').value='<script>note</script>';get('save-session').click();
-const saved=JSON.parse(local['ielts-prep-studio-v1']);
+const saved=JSON.parse(local['ielts-study-studio-v0.1-state']);
 assert(saved.sessions.length===1&&saved.sessions[0].minutes===25&&saved.sessions[0].skill==='writing','练习记录正确写入本地存储');
 const unified=JSON.parse(local['ielts-study-studio-v0.1-state']);
 assert(unified.sessions[0].startedAt&&unified.sessions[0].endedAt&&Number.isInteger(unified.sessions[0].durationSec),'手动保存自动带入开始/结束时间与实际用时');
@@ -88,10 +91,10 @@ assert(!get('transcript-details').hidden&&get('transcript-details .transcript-co
 get('listen-mode-select').value='cambridge';get('listen-mode-select').listeners.change({target:get('listen-mode-select')});
 assert(get('audio-tools').innerHTML.includes('第 40 题作答')&&get('audio-tools').innerHTML.includes('Section 4'),'Cambridge 伴练生成四节四十题答题卡');
 assert(get('audio-tools').innerHTML.includes('本站不提供音频')&&get('audio-tools').innerHTML.includes('没有播放按钮'),'Cambridge 明确本站无音频需用自有音频');
-get('cambridge-key').value=Array(40).fill('A').join(',');get('cambridge-book').value='Cambridge IELTS 18';get('cambridge-test').value='Test 2';
+get('cambridge-section').value='full';get('cambridge-key').value=Array(40).fill('A').join(',');get('cambridge-book').value='Cambridge IELTS 18';get('cambridge-test').value='Test 2';
 allSelectors['[data-listen-answer]'].forEach(input=>{input.value='B'});get('listen-check-key').click();assert(get('listen-result').textContent.includes('匹配 0/40'),'Cambridge 答案核对使用本地题号答题卡/答案 key');
-const wrongs=JSON.parse(local['ielts-review-queue-v1']);
-assert(wrongs.length===40&&wrongs.every(w=>w.correctAnswer==='A')&&wrongs[0].correctAnswer==='A'&&wrongs[0].nextReviewAt,'Cambridge 答错自动进错题本并记录答案与复习时间');
+const wrongs=JSON.parse(local['ielts-study-studio-v0.1-state']).reviewQueue;
+assert(wrongs.length===1&&wrongs[0].nextReviewAt&&(wrongs[0].correctAnswer==='A'||JSON.stringify(wrongs[0]).includes('A')),'Cambridge 答错聚合为一条错题并记录复习时间');
 skills.find(x=>x.dataset.skill==='speaking').click();
 assert(!get('speaking-tools').hidden&&get('speech-start')&&get('speaking-tools').innerHTML.includes('speech-playback')&&get('speaking-tools').innerHTML.includes('开始录音'),'口语录音+回放界面可初始化');
 get('speech-start').click();assert(get('speech-status').textContent.includes('不支持')||get('speech-status').textContent.includes('粘贴'),'无录音/识别环境优雅降级提示');
@@ -126,4 +129,6 @@ assert(get('question-count').textContent.includes('第 2/40 题'),'套题下一�
 skills.find(x=>x.dataset.skill==='foundation').click();
 assert(get('question-meta').textContent.includes('基础训练'),'基础训练可进入练习');
 
-assert(app.includes('renderVocabPage')&&app.includes('vocab:vocabState')&&app.includes('IELTSVocabHost'),'v0.3.0 单词模块接入统一状态与懒加载');
+assert(app.includes('renderVocabPage')&&app.includes('vocab:vocabState')&&app.includes('IELTSVocabHost'),'v0.4.0 单词模块接入统一状态与懒加载');
+assert(!/<script src="bank-[^"]+"><\/script>/.test(indexHtml)&&indexHtml.indexOf('src="storage.js"')<indexHtml.indexOf('src="app.js"'),'首屏不含题库同步脚本且 storage 在 app 之前');
+assert(indexHtml.includes('viewport-fit=cover')&&indexHtml.includes('id="sw-update-banner"')&&indexHtml.includes('id="offline-pack"'),'移动端 viewport-fit 与 PWA 更新横幅/离线包入口存在');

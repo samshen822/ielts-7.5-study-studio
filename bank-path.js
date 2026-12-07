@@ -22,14 +22,24 @@
     }
     return refs;
   };
+  /* Rotation is decoupled: the section/passage cycles every week while the
+     set advances only after a full section/passage cycle. The old scheme
+     advanced set and section/passage in lock-step (both from week-1), so
+     only 12 of 48 listening sections and 12 of 36 reading passages were
+     ever scheduled (680 questions unreachable). Now weeks 1-48 cover all
+     12x4 listening sections (480 questions) and weeks 1-36 cover all
+     12x3 reading passages (480 questions); later weeks are review repeats.
+     Coverage is asserted in scripts/path-coverage-test.js. */
   const listeningRefs = (week) => {
-    const set = ((week - 1) % 12) + 1;
-    const section = ((week - 1) % 4) + 1;
+    const index = week - 1;
+    const section = (index % 4) + 1;
+    const set = (Math.floor(index / 4) % 12) + 1;
     return Array.from({ length: 10 }, (_, i) => `L-S${pad(set)}-Q${pad((section - 1) * 10 + i + 1)}`);
   };
   const readingRefs = (week) => {
-    const set = ((week - 1) % 12) + 1;
-    const passage = ((week - 1) % 3) + 1;
+    const index = week - 1;
+    const passage = (index % 3) + 1;
+    const set = (Math.floor(index / 3) % 12) + 1;
     const start = passage === 1 ? 1 : passage === 2 ? 14 : 27;
     const count = passage === 3 ? 14 : 13;
     return Array.from({ length: count }, (_, i) => `R-S${pad(set)}-Q${pad(start + i)}`);
@@ -58,7 +68,7 @@
     const writing1 = `W-T1-${pad(week)}`;
     const writing2 = `W-T2-${pad(week)}`;
     const days = [
-      { day: 1, title: '听力 Section 精练 + 学术词汇', minutes: phase.minutes[0], refs: [...listening, ...foundationRefs(week, 0, 5)], detail: '先盲听作答，再逐句核对脚本证据；错题标漏听、拼写、定位或同义替换。' },
+      { day: 1, title: '听力 Section 精练 + 学术词汇', minutes: phase.minutes[0], refs: [...listening, ...foundationRefs(week, 0, 5)], detail: '精听练习：先盲听作答，再逐句对照脚本核对证据句，标出漏听的词、数字与限定词并跟读。' },
       { day: 2, title: '阅读 Passage 限时 + 同义替换', minutes: phase.minutes[1], refs: [...reading, ...foundationRefs(week, 5, 5)], detail: '限时完成整篇；每题回定位段落/句，T/F/NG 严格区分未提及与相反。' },
       { day: 3, title: '写作 Task 1 + 语法纠错', minutes: phase.minutes[2], refs: [writing1, ...foundationRefs(week, 10, 5)], detail: '先列提纲与 Overview，再计时写作；按 TA/TR、CC、LR、GRA 自检并保存草稿。' },
       { day: 4, title: '口语 Part 1/2/3 + 长难句', minutes: phase.minutes[3], refs: speaking.slice(0, 2), detail: '录音、回放、本地转写与语法评价；Part 2 严格 1 分钟准备、1–2 分钟作答。', extraRefs: foundationRefs(week, 15, 5) },

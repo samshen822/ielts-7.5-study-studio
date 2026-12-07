@@ -2,7 +2,7 @@
 
 ## Word Atlas vocabulary content
 
-Part of the v0.3.0 vocabulary entries (headwords, IPA, Chinese/English
+Part of the v0.4.0 vocabulary entries (headwords, IPA, Chinese/English
 definitions, examples, collocations and usage tips) is adapted from
 **Word Atlas contributors — CC BY 4.0**
 (<https://creativecommons.org/licenses/by/4.0/>), project:

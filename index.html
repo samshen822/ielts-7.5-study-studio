@@ -2,14 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f5ef">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="雅思 7.5">
   <meta name="description" content="一款本地运行、无需账号和付费 API 的雅思 7.5 备考训练工具。">
   <meta name="author" content="@Sam">
-  <meta name="version" content="0.3.0">
+  <meta name="version" content="0.4.0">
   <title>向 7.5 进发 · IELTS Prep</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
@@ -30,12 +30,13 @@
         <button class="nav-item" data-page="progress"><span>↗</span> 学习记录</button>
       </nav>
       <div class="sidebar-note"><div class="note-icon">✦</div><strong>稳扎稳打，持续进步</strong><p>每天一点有效练习，让目标分数更近一步。</p></div>
-      <div class="sidebar-foot">v0.3.0 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
+      <div class="sidebar-foot">v0.4.0 · 作者 @Sam<br><span data-storage-status>本地数据库连接中（超时自动降级）…</span><br>无需账号，也不会上传数据。</div>
     </aside>
 
     <main class="main">
       <header class="topbar"><div><span class="eyebrow">IELTS STUDY STUDIO</span><h1 id="page-title">学习总览</h1></div><div class="top-actions"><span class="today" id="today-label"></span><button class="avatar" aria-label="学习者">S</button></div></header>
       <section id="reminder-banner" class="reminder-banner" aria-label="提醒中心" hidden></section>
+      <section id="sw-update-banner" class="sw-update-banner" role="status" hidden><span>有新版本可用，刷新后生效（当前练习不会自动中断）。</span><button class="button button-dark" id="sw-update-refresh" type="button">刷新更新</button><button class="button button-outline" id="sw-update-dismiss" type="button">稍后</button></section>
 
       <section class="page active" id="page-home">
         <div class="hero"><div class="hero-copy"><span class="pill light">你的目标 · OVERALL 7.5</span><h2>每一份练习，<br>都在靠近目标。</h2><p>把大目标拆成今天可以完成的小步骤。</p><button class="button button-dark" data-go="practice">开始今天的练习 <span>→</span></button></div><div class="hero-art" aria-hidden="true"><div class="ring ring-one"></div><div class="ring ring-two"></div><div class="hero-score">7.5<small>目标总分</small></div><span class="sparkle s1">✳</span><span class="sparkle s2">✦</span><span class="hero-label">ONE DAY<br>AT A TIME</span></div></div>
@@ -110,6 +111,7 @@
 
       <section class="page" id="page-vocab">
         <div class="intro-row"><div><span class="eyebrow">VOCABULARY · 8,008 WORDS</span><h2>单词 · 短句 · 连读</h2><p>8,008 个雅思相关词条按 52 周编排，每天 22 个新词；闪卡、四选一、听写、例句填空与间隔复习，简单好记。另有短句与连读跟读训练。</p></div><span class="practice-tag">每天 22 词</span></div>
+        <p class="offline-pack-row"><button class="button button-outline" id="offline-pack" type="button">下载离线包（题库＋短句连读）</button><span class="muted" id="offline-pack-status" role="status">单词分片已随应用预缓存；题库与短句默认按需加载，下载后可完全离线使用。</span></p>
         <div id="vocab-root"><p class="muted">打开单词页后按需加载词库…</p></div>
       </section>
 
@@ -128,18 +130,72 @@
         <section id="study-tools" class="study-tools-section" aria-label="本地错题复盘和词汇卡"></section>
         <p class="disclaimer">本工具用于自主备考与练习管理，不提供官方评分。自评与练习成绩不等于 IELTS 考试成绩。</p>
       </section>
-      <footer class="footer">IELTS 7.5 Study Studio v0.3.0 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
+      <footer class="footer">IELTS 7.5 Study Studio v0.4.0 <span>·</span> 作者 @Sam <span>·</span> <span data-storage-status>本地落库</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <button class="button button-accent install-button" id="install-app" type="button" hidden>安装应用 ↓</button>
+  <!-- 首屏只同步加载 storage.js + app.js。题库约 3 MB 不再首屏同步加载：
+       app.js 懒加载器须在进入练习/题库页（或空闲预取）时按此顺序动态加载
+       bank-listening.js、bank-reading.js、bank-writing-speaking.js、
+       bank-foundation.js、bank-path.js，全部就绪后再建题库目录/渲染，
+       并处理加载中与离线未缓存的失败提示。单词分片由 vocab.js 按需加载。 -->
   <script src="storage.js"></script>
-  <script src="bank-listening.js"></script>
-  <script src="bank-reading.js"></script>
-  <script src="bank-writing-speaking.js"></script>
-  <script src="bank-foundation.js"></script>
-  <script src="bank-path.js"></script>
   <script src="app.js"></script>
-  <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('./service-worker.js').catch(() => {});</script>
+  <script>
+    /* PWA: register + update prompt + on-demand offline pack (@Sam).
+       The worker activates immediately (skipWaiting) so clients never stay
+       stuck on a stale shell; we only *prompt* a refresh, never auto-reload
+       over an in-progress practice session. */
+    (function () {
+      var banner = document.getElementById('sw-update-banner');
+      var packButton = document.getElementById('offline-pack');
+      var packStatus = document.getElementById('offline-pack-status');
+      function showUpdateBanner() { if (banner) banner.hidden = false; }
+      var refresh = document.getElementById('sw-update-refresh');
+      var dismiss = document.getElementById('sw-update-dismiss');
+      if (refresh) refresh.addEventListener('click', function () { location.reload(); });
+      if (dismiss) dismiss.addEventListener('click', function () { banner.hidden = true; });
+      if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        if (packButton) packButton.disabled = true;
+        if (packStatus) packStatus.textContent = '当前环境不支持离线缓存（需 HTTPS 或 localhost）。';
+        return;
+      }
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadController) showUpdateBanner();
+      });
+      navigator.serviceWorker.addEventListener('message', function (event) {
+        if (event.data && event.data.type === 'IELTS_SW_ACTIVATED' && hadController) showUpdateBanner();
+      });
+      navigator.serviceWorker.register('./service-worker.js').then(function (registration) {
+        registration.addEventListener('updatefound', function () {
+          var worker = registration.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', function () {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner();
+          });
+        });
+      }).catch(function () {});
+      if (packButton) packButton.addEventListener('click', function () {
+        var controller = navigator.serviceWorker.controller;
+        if (!controller) {
+          packStatus.textContent = '离线缓存尚未就绪，请联网刷新一次后再下载。';
+          return;
+        }
+        packButton.disabled = true;
+        packStatus.textContent = '正在下载离线包…';
+        var channel = new MessageChannel();
+        channel.port1.onmessage = function (event) {
+          var data = event.data || {};
+          packButton.disabled = false;
+          packStatus.textContent = data.ok
+            ? '离线包已下载（' + data.cached + '/' + data.total + '），题库与短句可离线使用。'
+            : '离线包只下载了 ' + (data.cached || 0) + '/' + (data.total || 0) + '，请联网后重试。';
+        };
+        controller.postMessage({ type: 'CACHE_OFFLINE_PACK' }, [channel.port2]);
+      });
+    })();
+  </script>
 </body>
 </html>

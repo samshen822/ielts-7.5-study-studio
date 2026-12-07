@@ -1,9 +1,10 @@
-// Build vocab-phrases.js (v0.3.0): IELTS short phrases / sentences with linking marks.
+// Build vocab-phrases.js (v0.4.0): IELTS short phrases / sentences with linking marks.
 // Run: node scripts/build-vocab-phrases.js
 // Output entries: {id,en,zh,linked,weak,type,topic,level,note}
 //   type: "speaking" | "academic"; level: 6.5 | 7 | 7.5
 //   linked: en with "‿" replacing the space at linking boundaries
-//   weak: weak-form words occurring in en; note: 连读/同化/失爆/滑音 (+·弱读) or 短语
+//   weak: weak-form words occurring in en; note lists every phenomenon present
+//   (连读/同化/失爆/滑音 joined by +, plus ·弱读), or 短语/弱读/整句跟读
 const fs = require("fs");
 const path = require("path");
 
@@ -121,6 +122,98 @@ P:[["global trade","全球贸易"],["multinational companies","跨国公司"],["
 X:[["s","I enjoy eating food from many countries without leaving my city.","不离开我所在的城市，我就能享用许多国家的食物。"],["s","Working with people abroad has improved my English a lot.","与国外的人共事让我的英语进步了很多。"],["s","I worry when local shops disappear and global chains take over.","本地商店消失、全球连锁取而代之时，我会担心。"],["s","Studying abroad would give me a wider view of the world.","出国留学能让我对世界有更广阔的看法。"],["a","Global trade creates wealth, but its gains are unevenly shared.","全球贸易创造财富，但其收益分配不均。"],["a","Supply chains are efficient until a crisis exposes their fragility.","供应链是高效的，直到危机暴露其脆弱性。"],["a","Cultural exchange works best when it is not one-way.","当文化交流不是单向的时，效果最好。"],["a","Climate change is a global problem that no country can solve alone.","气候变化是任何国家都无法独自解决的全球问题。"]]},
 };
 
+
+// ---------- slot compatibility ----------
+// Frame generation used to combine any actor/issue/solution/context within a
+// topic, producing semantic mismatches (e.g. fishers benefiting from planting
+// city trees). COMPAT[topic] = { AI, SI, AS, AE, IE }: maps from a slot index
+// to the indices of the other slot it can plausibly combine with. Indices
+// follow the slot order in T above. A combination is accepted only if every
+// constrained pair present in the frame is compatible.
+const COMPAT = {
+education: { // A students teachers parents school-leavers applicants adult-learners
+  AI: {0:[0,1,2,3,4,5,6,7,8],1:[2,3,5,6,7,8],2:[0,1,2,4,6,7,8],3:[0,1,4,8],4:[0,1,4,7],5:[0,1,5,7,8]},
+  SI: {0:[3,5],1:[2,4,6],2:[0,1,7],3:[1,7],4:[8],5:[0,1,4],6:[2,4]},
+  AS: {0:[0,1,2,3,4,5,6],1:[0,1,3,6],2:[1,2,5,6],3:[2,5],4:[2,5],5:[2,3,4,5]},
+  AE: {0:[0,1,2],1:[0,1,2],2:[0,1],3:[0,1],4:[1],5:[0,1,3]},
+  IE: {0:[0,1],1:[0,1],2:[2],3:[0,1],4:[2],5:[0,1,2],6:[2],7:[0],8:[2,3]} },
+environment: { // A farmers residents conservationists factory-owners fishers tourists
+  AI: {0:[1,3,4,5,6,7,8],1:[0,2,4,7,8],2:[1,2,3,6],3:[0,7],4:[1,2,3,5],5:[0,2,3,4]},
+  SI: {0:[0,1,3,4,8],1:[0,7],2:[2],3:[2,3,6],4:[0,1,4,7],5:[0,7,8],6:[2]},
+  AS: {0:[0,2,3,4,5,6],1:[0,1,2,5,6],2:[0,2,3,6],3:[1,4],4:[3,6],5:[1,5,6]},
+  AE: {0:[0,3],1:[1],2:[0,1,3],3:[1,3],4:[0],5:[0,1]},
+  IE: {0:[1,2],1:[0,1],2:[0,1],3:[0,3],4:[1,2],5:[0],6:[0,3],7:[1],8:[0,1]} },
+technology: { // A smartphone-users developers elderly-users remote-workers shoppers analysts
+  AI: {0:[0,1,3,4,5,6],1:[0,3,7],2:[3,5,6,8],3:[0,2,3,6],4:[0,4,5,6],5:[0,3,7]},
+  SI: {0:[8,3],1:[0,7],2:[4],3:[3],4:[8,5],5:[1],6:[2]},
+  AS: {0:[1,2,5],1:[1,3],2:[0,4,5],3:[1,3],4:[1,2],5:[1,3]},
+  AE: {0:[1,2,3],1:[1,2],2:[1,2],3:[1,2],4:[1,2],5:[1,2]},
+  IE: {0:[1,2,3],1:[2,3],2:[1,2],3:[0,1,2],4:[1,2,3],5:[1,2],6:[1,2],7:[1],8:[1,2]} },
+health: { // A patients doctors nurses elderly teenagers office-workers
+  AI: {0:[2,5,7,8],1:[1,2,5,6],2:[1,2,5,6],3:[0,2,4,6,8],4:[0,1,3,4,7],5:[0,1,3,4,6]},
+  SI: {0:[0,3,4],1:[4,7],2:[0,3],3:[2,5],4:[1,7],5:[3,8],6:[4]},
+  AS: {0:[1,2,3,4,5,6],1:[3,4],2:[3,4],3:[0,1,2,5],4:[0,4,6],5:[0,4,6]},
+  AE: {0:[0,1,2,3],1:[1,2],2:[1,2],3:[0,1,3],4:[1,2],5:[1,2]},
+  IE: {0:[1,2],1:[1,2],2:[1,2],3:[1,2],4:[1,2],5:[1,2],6:[2],7:[1,2],8:[1,2]} },
+society: { // A elderly couples volunteers neighbours single-parents community-workers
+  AI: {0:[0,1,5,6,8],1:[1,2,3,5],2:[0,1,5,7],3:[1,5,6,8],4:[1,3,4,5],5:[0,1,5,7]},
+  SI: {0:[0],1:[5],2:[0,8],3:[3,7],4:[1],5:[3,4],6:[0,6,8]},
+  AS: {0:[0,4,6],1:[1,4],2:[2,6],3:[2,6],4:[1,4],5:[0,1,2,6]},
+  AE: {0:[0,1,2],1:[0,1],2:[0,1],3:[0,1],4:[0,1],5:[0,1]},
+  IE: {0:[0,1,2],1:[1],2:[3],3:[0,1,3],4:[0,1],5:[0,1],6:[3],7:[0,1],8:[0,1]} },
+economy: { // A small-business workers consumers investors farmers exporters
+  AI: {0:[0,2,4,6,7],1:[0,1,2,5,7,8],2:[0,4,7],3:[2,6],4:[0,3,6],5:[3,6]},
+  SI: {0:[4,7],1:[1,2,8],2:[3,8],3:[4],4:[3,6],5:[7],6:[6]},
+  AS: {0:[0,2,3,6],1:[1,5],2:[0,3,5],3:[0,3],4:[0,2,4,6],5:[0,2,3,4,6]},
+  AE: {0:[0,2,3],1:[0,2,3],2:[0,2,3],3:[0,2],4:[0,3],5:[2]},
+  IE: {0:[0,1,2,3],1:[0,1,2,3],2:[0,2,3],3:[0,3],4:[2,3],5:[0,1,3],6:[2],7:[0,1,3],8:[0,2,3]} },
+culture: { // A artists museum-visitors craftspeople performers tourists young-creators
+  AI: {0:[0,3,6,7],1:[4,8],2:[0,1,2,3,6],3:[3,6,7],4:[2,4,5,8],5:[1,3,6,7]},
+  SI: {0:[0,1,3,5],1:[0,1],2:[5],3:[3,6],4:[1],5:[2],6:[3]},
+  AS: {0:[0,3,5],1:[0,6],2:[1,5],3:[0,3,5],4:[0,5,6],5:[0,3,5]},
+  AE: {0:[0,1,2],1:[0,1],2:[0,2],3:[0,1],4:[0,1],5:[0,1]},
+  IE: {0:[0,2],1:[0,1,2],2:[0,1],3:[0,1],4:[0,1],5:[0,1],6:[0,1],7:[1],8:[0]} },
+government: { // A voters civil-servants officials taxpayers ministers citizens
+  AI: {0:[0,2,6],1:[0,1,2,7],2:[0,1,2,8],3:[0,2,3,4,5,8],4:[1,2,3,4,6,8],5:[0,2,3,5,6,8]},
+  SI: {0:[0,2],1:[7],2:[3],3:[6,8],4:[0],5:[1,7],6:[5,8]},
+  AS: {0:[0,3,4],1:[0,1,5],2:[0,1,5,6],3:[0,1,2,3],4:[0,1,2,3,4,5,6],5:[0,1,2,3,4,6]},
+  AE: {0:[0,1,2,3],1:[0,1,3],2:[0,1,3],3:[0,1,3],4:[0,1,3],5:[0,1,2,3]},
+  IE: {0:[0,1,3],1:[0,1,3],2:[0,1,3],3:[0,1,3],4:[0,1,3],5:[0,1,3],6:[0,1,3],7:[0,1,3],8:[0,1,3]} },
+media: { // A journalists social-media-users editors viewers influencers news-orgs
+  AI: {0:[0,1,2,5,6],1:[0,3,4,7,8],2:[0,1,2,6],3:[0,3,4,7,8],4:[0,5,7,8],5:[0,1,2,6]},
+  SI: {0:[0,1,2],1:[3],2:[6],3:[0,4],4:[5],5:[0,2],6:[6]},
+  AS: {0:[0,2,4,5,6],1:[3,6],2:[0,2,4,5,6],3:[3,6],4:[3,6],5:[0,2,4,5,6]},
+  AE: {0:[0,1,2],1:[0,1,3],2:[0,1,2],3:[0,1,3],4:[0,1,3],5:[0,1,2]},
+  IE: {0:[0,1,2,3],1:[0,1,2],2:[0,1,2],3:[0,1,3],4:[0,3],5:[0,1,2],6:[1],7:[0,3],8:[0,1,3]} },
+city: { // A commuters residents cyclists shop-owners tenants visitors
+  AI: {0:[0,3,4,5],1:[1,2,3,5,6,8],2:[0,5,7],3:[0,1,3,5],4:[1,6],5:[0,2,3,5]},
+  SI: {0:[0,7],1:[2,8],2:[0,4],3:[6],4:[7],5:[0,3,5],6:[2,8]},
+  AS: {0:[0,2,5],1:[0,1,2,3,4,5,6],2:[0,2,4,5],3:[2,3,5,6],4:[3,5],5:[0,1,2,5,6]},
+  AE: {0:[0,1,2,3],1:[0,1,3],2:[0,1,2],3:[0,1,3],4:[0,1,3],5:[0,1,2]},
+  IE: {0:[0,2],1:[0],2:[0,1,3],3:[0,3],4:[0,2],5:[0],6:[0,1],7:[0,1,3],8:[0,1]} },
+crime: { // A offenders police victims residents judges young-people
+  AI: {0:[3,7],1:[0,1,2,3,4,5,7],2:[0,1,6],3:[0,1,2,5,6,8],4:[7],5:[1,3,4]},
+  SI: {0:[0,2],1:[6,8],2:[1],3:[6],4:[3],5:[7],6:[3,4]},
+  AS: {0:[4,5],1:[0,1,2,5,6],2:[0,1,3,5],3:[0,1,2,3,4,5,6],4:[0,1,3,5,6],5:[1,2,4,6]},
+  AE: {0:[0,1,2,3],1:[0,1,2,3],2:[0,1,2,3],3:[0,1,2,3],4:[0,1,2,3],5:[0,1,2,3]},
+  IE: {0:[0,1,2],1:[3],2:[0,1,2],3:[0,1,2],4:[0,1,2],5:[0,1,2],6:[0,1,2],7:[0,1,2],8:[0,1,2]} },
+globalization: { // A multinationals migrant-workers local-producers consumers students translators
+  AI: {0:[0,4,7],1:[0,4,6],2:[0,2,3,7],3:[1,2,3,5],4:[1,5],5:[1]},
+  SI: {0:[4],1:[1],2:[2,3],3:[6],4:[7],5:[0,7],6:[8]},
+  AS: {0:[0,4,6],1:[0,1,2,3],2:[0,2,3,5,6],3:[0,1,2,3,4,5],4:[0,1,2,4,5],5:[0,1,2,5]},
+  AE: {0:[0,1,2,3],1:[0,1,2,3],2:[0,1,2,3],3:[0,1,2,3],4:[0,1,2,3],5:[0,1,2,3]},
+  IE: {0:[0,1,2,3],1:[0,1,2,3],2:[0,1,2,3],3:[0,1,2,3],4:[0,1,2,3],5:[0,1,2,3],6:[0,1,2,3],7:[0,1,2,3],8:[0,1,2,3]} },
+};
+function slotsCompatible(topic, slots) {
+  const c = COMPAT[topic];
+  if (!c) return true;
+  const idx = (k) => (slots[k] ? T[topic][k].indexOf(slots[k]) : -1);
+  const ok = (map, a, b) => a < 0 || b < 0 || !map[a] || map[a].includes(b);
+  return ok(c.AI, idx('A'), idx('I')) && ok(c.SI, idx('S'), idx('I'))
+    && ok(c.AS, idx('A'), idx('S')) && ok(c.AE, idx('A'), idx('E'))
+    && ok(c.IE, idx('I'), idx('E'));
+}
+
 // Sentence frames: [enTemplate, zhTemplate]; placeholders {A}{I}{B}{S}{E}{Q}
 // are replaced by the topic slot's en (in en) / zh (in zh) respectively.
 const SPEAKING = [
@@ -178,7 +271,7 @@ const SPEAKING = [
 ["These days, I hear {A} mention {I} almost every week.","如今，我几乎每周都听到{A}提到{I}。"],
 ["I try to keep an open mind when {A} disagree about {I}.","当{A}对{I}意见不一时，我尽量保持开放心态。"],
 ["It is easy to talk about {I}, but harder to {S}.","谈论{I}容易，要{S}却更难。"],
-["A lot of people underestimate how much {Q} matters {E}.","很多人低估了{E}，{Q}有多重要。"],
+["A lot of people underestimate how much {Q} matters in daily life.","很多人低估了{Q}在日常生活中的重要性。"],
 ["I am more interested in practical results, such as {B}, than in slogans.","比起口号，我更关心实际结果，比如{B}。"],
 ["If we do nothing, {I} will probably get worse {E}.","如果我们什么都不做，{E}的{I}很可能变得更糟。"],
 ["My advice to {A} would be to develop {Q} and ask for help early.","我给{A}的建议是培养{Q}，并尽早寻求帮助。"],
@@ -211,7 +304,7 @@ const ACADEMIC = [
 ["Short-term measures may ease {I}, but they rarely remove the underlying causes.","短期措施可能缓解{I}，但很少能消除根本原因。"],
 ["The issue is not simply {I}, but how the costs are distributed.","问题不只是{I}，还在于成本如何分配。"],
 ["Effective policy must take account of {I} as well as local conditions.","有效政策必须考虑{I}和当地情况。"],
-["There is a clear link between {Q} and successful outcomes {E}.","{E}，{Q}与成功结果之间有明确联系。"],
+["There is a clear link between {Q} and successful outcomes.","{Q}与成功结果之间有明确联系。"],
 ["Developing {Q} among {A} should be an explicit goal.","在{A}中培养{Q}应成为明确目标。"],
 ["The role of {Q} is often underestimated in debates about {I}.","在关于{I}的讨论中，{Q}的作用常被低估。"],
 ["Authorities can encourage change through efforts to {S}.","当局可以通过为{S}所做的努力鼓励变革。"],
@@ -248,20 +341,26 @@ const ACADEMIC = [
 ["Overall, tackling {I} while pursuing {B} is the most credible path forward.","总体而言，在追求{B}的同时解决{I}，是最可信的前进道路。"],
 ];
 
+
 // ---------- linking / weak-form annotation ----------
-const WEAK = new Set("a an the to of for and or but can could should would is are was were be been have has had do does in on at from with as than that it its their they we you there".split(" "));
-const VOWEL_FINAL = new Set(["the","be","she","he","we","me","to","do","who","you","i","a","are","were","more","before","where","there","here","our","your","their","for","or","over","under","after","other","rather","either","neither","whether","however","together","forever","whatever"]);
-const ASSIM = new Set(["would you","did you","could you","don't you","good job","used to","have to","has to"]);
-const ELIDE = new Set(["last time","next time","next day","first time","must be","hard work","good teacher","good communication","best way","old people","first of","a lot of"]);
+// Phenomena are distinguished, not collapsed into one label:
+//   连读  consonant + vowel across the boundary (incl. linking /r/)
+//   滑音  /j/ or /w/ glide + vowel
+//   同化  place assimilation (n->m before p/b/m, n->ŋ before k/g) and
+//         coalescence before you/your (t/d/s/z + /j/)
+//   失爆  final /t/ or /d/ unreleased before a consonant
+const WEAK = new Set("a an the to of for and or but can could should would is are was were be been have has had do does in on at from with as than that".split(" "));
 const clean = w => w.toLowerCase().replace(/[^a-z'-]/g, "");
-function finalClass(w) { // "C" consonant, "J" /j/-glide vowel, "W" /w/-glide vowel, "V" other vowel
-  if (VOWEL_FINAL.has(w)) return (w === "to" || w === "do" || w === "who" || w === "you") ? "W" : "V";
-  if (/re$/.test(w)) return "V";                            // centre, pressure, future
-  if (/[aeiou]e$/.test(w)) return "V";                       // see, free, value
-  if (/[^aeiou]e$/.test(w) && w.length > 2) return "C";     // make, improve, change
-  if (/[aeiou]$/.test(w)) return "V";
-  if (/y$/.test(w)) return "J";                             // quality, society, many
+function finalClass(w) { // "C" consonant, "J" /j/-glide, "W" /w/-glide, "R" linking-r, "V" other vowel
+  if (/(the|be|she|he|we|me)$/.test(w) && w.length <= 3) return "J";
+  if (/^(a|an)$/.test(w)) return "V";
+  if (/(to|do|who|you|too|two)$/.test(w)) return "W";
+  if (/r$/.test(w) || /re$/.test(w)) return "R";            // far, centre, more + vowel -> linking /r/
   if (/(igh|ough|augh)$/.test(w)) return "V";
+  if (/(ee|ea|ey|ay|ai|ei|ie|y)$/.test(w)) return "J";     // see, day, quality, my
+  if (/(oo|ow|ou|au|aw|ew|ue|o)$/.test(w)) return "W";     // go, now, too, value
+  if (/[^aeiou]e$/.test(w) && w.length > 2) return "C";     // make, improve, change (silent e)
+  if (/[aeiou]$/.test(w)) return "V";
   return "C";
 }
 function initialVowel(w) {
@@ -276,32 +375,30 @@ function annotate(en) {
     if (/[,;:]$/.test(words[i])) continue;                  // pause: no linking
     const w1 = clean(words[i]), w2 = clean(words[i + 1]);
     if (!w1 || !w2) continue;
-    const pair = w1 + " " + w2;
     let kind = null;
-    if (ASSIM.has(pair)) kind = "同化*";
-    else if (ELIDE.has(pair)) kind = "失爆*";
-    else if (/n$/.test(w1) && /^[bpm]/.test(w2)) kind = "同化";       // in my, ten bikes
-    else if (/n$/.test(w1) && /^[gk]/.test(w2)) kind = "同化";        // in class
-    else if (/[td]$/.test(w1) && /^(you|your|yet)$/.test(w2)) kind = "同化";
-    else if (finalClass(w1) === "C" && initialVowel(w2)) kind = "连读"; // C+V
+    if (/n$/.test(w1) && /^[pbm]/.test(w2)) kind = "同化";            // in my, ten bikes
+    else if (/n$/.test(w1) && /^[kg]/.test(w2)) kind = "同化";        // in class
+    else if (/[tdsz]$/.test(w1) && /^(you|your|yet)$/.test(w2)) kind = "同化"; // would you, miss you
+    else if (w1 === "good" && w2 === "job") kind = "同化";
+    else if (/[td]$/.test(w1) && !initialVowel(w2) && !/^(h)/.test(w2)) kind = "失爆"; // last time, hard work
+    else if ((finalClass(w1) === "C" || finalClass(w1) === "R") && initialVowel(w2)) kind = "连读";
     else if ((finalClass(w1) === "J" || finalClass(w1) === "W") && initialVowel(w2)) kind = "滑音";
     if (kind) marks.set(i, kind);
   }
   // keep at most 6 marks, preferring assimilation/elision, then earliest
   let idx = [...marks.keys()];
   if (idx.length > 6) {
-    const pri = i => marks.get(i).endsWith("*") ? 0 : 1;
+    const pri = i => (marks.get(i) === "同化" || marks.get(i) === "失爆") ? 0 : 1;
     idx = idx.sort((x, y) => pri(x) - pri(y) || x - y).slice(0, 6).sort((x, y) => x - y);
   }
-  const kinds = new Set(idx.map(i => marks.get(i)));
+  const kinds = ["连读", "同化", "失爆", "滑音"].filter(k => idx.some(i => marks.get(i) === k));
   let linked = "";
   words.forEach((w, i) => { linked += w; if (i < words.length - 1) linked += idx.includes(i) ? "‿" : " "; });
   const weak = [];
   for (const w of words) { const c = clean(w); if (WEAK.has(c) && !weak.includes(c) && weak.length < 4) weak.push(c); }
-  const main = (["同化*", "失爆*", "连读", "同化", "失爆", "滑音"].find(k => kinds.has(k)) || "").replace("*", "") || null;
   const isSentence = /[.?!]$/.test(en);
-  let note = main || (isSentence ? "连读" : "短语");
-  if (main && weak.length) note += "·弱读";
+  let note = kinds.join("+") || (isSentence ? (weak.length ? "弱读" : "整句跟读") : "短语");
+  if (kinds.length && weak.length) note += "·弱读";
   return { linked, weak, note, marks: idx.length };
 }
 
@@ -357,6 +454,7 @@ for (const [topic, d] of Object.entries(T)) {
       for (let attempt = 0; attempt < 400 && !placed; attempt++) {
         const slots = {};
         for (const k of keys) slots[k] = pick(d[k]);
+        if (!slotsCompatible(topic, slots)) continue;
         const combo = fi + "|" + keys.map(k => slots[k][0]).join("|");
         if (comboSeen.has(combo)) continue;
         let en = fill(enTpl, slots, 0), zh = fill(zhTpl, slots, 1);
@@ -420,7 +518,7 @@ const stats = {
 
 // ---------- write ----------
 const ser = e => `{id:${JSON.stringify(e.id)},en:${JSON.stringify(e.en)},zh:${JSON.stringify(e.zh)},linked:${JSON.stringify(e.linked)},weak:${JSON.stringify(e.weak)},type:${JSON.stringify(e.type)},topic:${JSON.stringify(e.topic)},level:${e.level},note:${JSON.stringify(e.note)}}`;
-const header = `// IELTS vocab phrases v0.3.0 — original short phrases/sentences for speaking & writing.\n// ${stats.total} entries (${stats.byType.speaking} speaking / ${stats.byType.academic} academic), ${stats.linkingSentences} linking sentences.\n// linked: "‿" marks linking (连读 C+V / 同化 assimilation / 失爆 elision / 滑音 glide); weak: weak-form words.\n// Generated by scripts/build-vocab-phrases.js — edit that file, not this one.\n`;
+const header = `// IELTS vocab phrases v0.4.0 — original short phrases/sentences for speaking & writing.\n// ${stats.total} entries (${stats.byType.speaking} speaking / ${stats.byType.academic} academic), ${stats.linkingSentences} linking sentences.\n// linked: "‿" marks linking (连读 C+V / 同化 assimilation / 失爆 elision / 滑音 glide); weak: weak-form words.\n// Generated by scripts/build-vocab-phrases.js — edit that file, not this one.\n`;
 const out = header + "window.IELTS_VOCAB_PHRASES=[\n" + entries.map(ser).join(",\n") + "\n];\n";
 const outPath = path.join(__dirname, "..", "vocab-phrases.js");
 fs.writeFileSync(outPath, out);

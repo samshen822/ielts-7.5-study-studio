@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the v0.3.0 IELTS vocabulary shards.
+"""Build the v0.4.0 IELTS vocabulary shards.
 
 Inputs are intentionally kept outside the repo:
 - ATLAS_DIR: Word Atlas entry chunks fetched through the GitHub connector
@@ -126,15 +126,18 @@ def load_wordnet():
 
 
 def clean_zh(raw):
+    # Dedupe senses and cap at four; never slice at a fixed character count,
+    # which used to truncate senses mid-bracket (e.g. Capt, mba, gcse).
     text = re.sub(r'\[[^\]]*\]', '', raw or '')
-    text = re.sub(r'^(n|v|vt|vi|adj|adv|prep|conj|pron|num|art|a|aux|int)\.\s*', '', text.strip())
     senses = []
     for chunk in re.split(r'[;；]', text):
-        chunk = re.sub(r'^(n|v|vt|vi|adj|adv|prep|conj|pron|num|art|a|aux|int)\.\s*', '', chunk.strip())
+        chunk = re.sub(r'^(n|v|vt|vi|adj|adv|prep|conj|pron|num|art|a|aux|int|abbr|interj|pl)\.\s*', '', chunk.strip())
         chunk = chunk.strip(' ,，')
+        if chunk.count('（') > chunk.count('）') or chunk.count('(') > chunk.count(')'):
+            chunk = re.split(r'[（(]', chunk)[0].strip()
         if chunk and chunk not in senses:
             senses.append(chunk)
-    return re.sub(r'\s+', '', '；'.join(senses[:2]).replace(',', '；').replace('，', '；'))[:42]
+    return re.sub(r'\s+', '', '；'.join(senses[:4]).replace(',', '；').replace('，', '；'))
 
 
 def parse_pos(raw):
@@ -147,7 +150,7 @@ def parse_pos(raw):
 
 def normalize_ipa(raw):
     text = (raw or '').strip().strip('[]')
-    repl = {'ә': 'ə', 'ɒ': 'ɒ', "'": 'ˈ', ':': 'ː', '.': '',
+    repl = {'^': 'ɡ', 'ә': 'ə', 'ɒ': 'ɒ', "'": 'ˈ', ':': 'ː', '.': '',
             'ei': 'eɪ', 'ai': 'aɪ', 'au': 'aʊ', 'əu': 'əʊ', 'iə': 'ɪə',
             'eə': 'eə', 'uə': 'ʊə', 'ɔi': 'ɔɪ'}
     for a, b in repl.items():
@@ -184,23 +187,24 @@ def topic_for(word, zh):
     return best
 
 
-def hook_for(word, zh):
+SUFFIX_POS = {'tion': 'n.', 'sion': 'n.', 'ness': 'n.', 'ment': 'n.', 'ity': 'n.',
+              'ism': 'n.', 'ist': 'n.', 'able': 'adj.', 'ible': 'adj.', 'ful': 'adj.',
+              'less': 'adj.', 'ous': 'adj.', 'ive': 'adj.', 'ize': 'v.', 'ise': 'v.',
+              'ify': 'v.', 'ology': 'n.', 'graph': 'n.', 'scope': 'n.', 'phobia': 'n.',
+              'ly': 'adv.'}
+
+
+def hook_for(word, zh, pos='n.'):
+    # Only a suffix whose word class matches the entry is a true cue.
+    # Prefix guesses (co- in country, re- in result) and syllable splits
+    # taught false etymology, so they are no longer generated; the UI
+    # renders an empty hook as absent. See scripts/clean-content.js.
     lower = word.lower()
-    parts = []
-    for prefix, label in PREFIXES:
-        if lower.startswith(prefix) and len(lower) > len(prefix) + 3:
-            parts.append(label)
-            break
     for suffix, label in SUFFIXES:
-        if lower.endswith(suffix) and len(lower) > len(suffix) + 3:
-            parts.append(label)
-            break
-    core = re.split(r'[；，,]', zh)[0]
-    if parts:
-        return ' + '.join(parts) + f' → {core}'
-    chunks = re.findall(r'[^aeiouy]*[aeiouy]+[^aeiouy]*?(?=[^aeiouy]*[aeiouy]|$)', lower)
-    split = '-'.join(chunks) if ''.join(chunks) == lower and len(chunks) > 1 else lower
-    return f'按音节 {split} 读，联想“{core}”'
+        if lower.endswith(suffix) and len(lower) > len(suffix) + 2 and SUFFIX_POS.get(suffix) == pos:
+            core = re.split(r'[；，,]', zh)[0]
+            return f'{label} → {core}'
+    return ''
 
 
 def corpus_sentences():
@@ -230,70 +234,27 @@ STOP = set('the a an and or of to in on for with as by at from is are was were b
 
 
 def collocation(word, pos, topic, bigrams, zh=''):
+    # Corpus-attested bigram or blank. The old fallbacks (a new {W},
+    # {W} effectively, a {W} approach, social {W}, a local {W} ...) were
+    # templates that often taught wrong collocations; semantic-class
+    # rescue lives in scripts/clean-content.js.
     lower = word.lower()
     phrases = [(p, c) for p, c in bigrams.get(lower, {}).items()
                if all(w not in STOP and len(w) > 2 for w in p.split())]
     if phrases:
         return max(phrases, key=lambda x: x[1])[0]
-    if pos == 'v.':
-        return f'{lower} effectively'
-    if pos == 'adj.':
-        return f"{'an' if lower[0] in 'aeiou' else 'a'} {lower} approach"
-    if pos == 'adv.':
-        return f'{lower} important'
-    if pos in ('prep.', 'conj.', 'pron.', 'art.'):
-        return f'use “{lower}” in a sentence'
-    if any(k in zh for k in ('反对', '抗议', '反应')):
-        return f'public {lower}'
-    if any(k in zh for k in ('问题', '忧虑', '担心', '风险', '危机')):
-        return f'a major {lower}'
-    if lower.endswith(('tion', 'sion', 'ment', 'ity', 'ness', 'ism')):
-        return f'social {lower}'
-    if any(k in zh for k in ('人', '者', '员', '家')):
-        return f'a local {lower}'
-    return f'a new {lower}'
+    return ''
 
 
 def example(word, pos, topic, zh, sentences):
+    # Corpus sentence containing the word (markers stripped), or blank.
+    # The old topic templates (The {W} can affect everyday life. etc.)
+    # were semantically wrong for most words.
     lower = word.lower()
     for sent in sentences.get(lower, []):
-        if re.search(rf'\b{re.escape(lower)}\b', sent, re.I):
-            return sent
-    topic_en = TOPICS[topic][1]
-    seed = sum(ord(c) for c in lower) % 4
-    if pos == 'v.':
-        return [
-            f'It is important to {lower} carefully in {topic_en}.',
-            f'People may {lower} when conditions change.',
-            f'The report explains how to {lower} effectively.',
-            f'We need to {lower} before making a decision.',
-        ][seed]
-    if pos == 'adj.':
-        return [
-            f"This is {'an' if lower[0] in 'aeiou' else 'a'} {lower} issue in {topic_en}.",
-            f'The result was {lower} for many people.',
-            f"{'An' if lower[0] in 'aeiou' else 'A'} {lower} approach can improve the outcome.",
-            f'The situation became {lower} over time.',
-        ][seed]
-    if pos == 'adv.':
-        return [
-            f'The policy changed {lower} over time.',
-            f'The result was {lower} different from earlier findings.',
-            f'People responded {lower} to the new policy.',
-            f'This factor is {lower} important in {topic_en}.',
-        ][seed]
-    if pos in ('prep.', 'conj.', 'pron.', 'art.', 'num.'):
-        return f'Use “{lower}” carefully in academic writing.'
-    if any(k in zh for k in ('人', '者', '员', '家')):
-        return f'The {lower} spoke about {topic_en} at the meeting.'
-    if any(k in zh for k in ('地', '场所', '城市', '地区', '建筑', '房间')):
-        return f'The {lower} is located near the city centre.'
-    return [
-        f'The {lower} has become a major topic in {topic_en}.',
-        f'People disagree about the {lower} in {topic_en}.',
-        f'The {lower} can affect everyday life.',
-        f'Researchers are studying the {lower} in {topic_en}.',
-    ][seed]
+        if re.search(rf'{re.escape(lower)}', sent, re.I) and '[' not in sent and '____' not in sent:
+            return sent.replace('*', '')
+    return ''
 
 
 def simple_en(word, pos, zh, wordnet, topic='society'):
@@ -321,9 +282,9 @@ def simple_en(word, pos, zh, wordnet, topic='society'):
         gloss = re.split(r';\s*"', gloss)[0]
         gloss = re.sub(r'\([^)]*\)', '', gloss).strip(' ;"')
         if gloss:
-            return gloss[0].upper() + gloss[1:150].rstrip('.') + '.'
-    core = re.split(r'[；，,]', zh)[0]
-    return f'A useful IELTS word meaning “{core}”.'
+            first = re.split(r';\s*', gloss)[0]
+            return first[0].upper() + first[1:].rstrip('.') + '.' if 25 <= len(first) < 150 else ''
+    return ''  # no placeholder definition; UI hides an empty en field
 
 
 def is_inflection(word, all_words):
@@ -355,8 +316,10 @@ def valid_word(word):
         return False
     if word.isupper() and word not in ('DNA', 'GDP'):
         return False
-    if word.endswith("'s") or word in ("I'd", "I'll", "I'm", "I've"):
-        return False
+    if "'" in word and word != "o'clock":
+        return False  # contractions were mislabelled as nouns/prepositions
+    if word.lower() in ('tion', 'capt', 'ext', 'raf', 'ecu', 'ple', 'cfc', 'mba', 'phd', 'gcse'):
+        return False  # suffix / truncated abbreviation entries, not words
     return True
 
 
@@ -384,7 +347,7 @@ def main():
             'zh': zh, 'en': sense.get('en') or simple_en(word, pos, zh, wordnet, ATLAS_TOPIC.get(item.get('topic'), 'society')),
             'col': re.split(r'[｜|]', (item.get('col') or [''])[0])[0],
             'ex': ex.get('en') or example(word, pos, ATLAS_TOPIC.get(item.get('topic'), 'society'), zh, sentences),
-            'hook': item.get('tip') or hook_for(word, zh),
+            'hook': item.get('tip') or hook_for(word, zh, pos),
             'topic': ATLAS_TOPIC.get(item.get('topic'), 'society'),
             'level': level, 'rank': level * 10000,
         }
@@ -423,10 +386,15 @@ def main():
             'en': simple_en(word, pos, zh, wordnet, topic),
             'col': collocation(word, pos, topic, bigrams, zh),
             'ex': example(word, pos, topic, zh, sentences),
-            'hook': hook_for(word, zh), 'topic': topic, 'level': level,
+            'hook': hook_for(word, zh, pos), 'topic': topic, 'level': level,
             'rank': level * 10000 + (6 - item['stars']) * 1000,
         }
 
+    if 'gdp' in entries:  # ECDICT sense is guanosine diphosphate, not the IELTS sense
+        entries['gdp'].update(zh='国内生产总值', topic='economy', col='GDP growth',
+                              ex='GDP growth slowed last year.',
+                              hook='GDP = gross domestic product（国内生产总值）',
+                              en='Gross domestic product: the total value of goods and services produced in a country in a year.')
     ordered = sorted(entries.values(), key=lambda x: (x['rank'] + (sum(ord(c) * (i + 7) for i, c in enumerate(x['w'].lower())) % 900), x['w'].lower()))[:TARGET]
     assert len(ordered) == TARGET, len(ordered)
     for i, entry in enumerate(ordered):
@@ -441,20 +409,20 @@ def main():
                  e['ex'], e['hook'], e['topic'], e['level'], e['week']] for e in chunk]
         path = os.path.join(ROOT, f'vocab-data-{shard + 1}.js')
         with open(path, 'w', encoding='utf-8') as fh:
-            fh.write('/* IELTS vocabulary shard %d/%d v0.3.0 (@Sam). See THIRD_PARTY_NOTICES.md. */\n' % (shard + 1, shard_count))
+            fh.write('/* IELTS vocabulary shard %d/%d v0.4.0 (@Sam). See THIRD_PARTY_NOTICES.md. */\n' % (shard + 1, shard_count))
             fh.write('window.__IELTS_VOCAB_SHARD__(')
             json.dump(rows, fh, ensure_ascii=False, separators=(',', ':'))
             fh.write(');\n')
 
     topics = sorted({e['topic'] for e in ordered})
     manifest = {
-        'version': '0.3.0', 'total': TARGET,
+        'version': '0.4.0', 'total': TARGET,
         'shards': [f'vocab-data-{i + 1}.js' for i in range(shard_count)],
         'topics': topics,
         'fields': ['id', 'w', 'ipa', 'pos', 'zh', 'en', 'col', 'ex', 'hook', 'topic', 'level', 'week'],
     }
     with open(os.path.join(ROOT, 'vocab-manifest.js'), 'w', encoding='utf-8') as fh:
-        fh.write('/* IELTS vocabulary manifest v0.3.0 (@Sam). */\n')
+        fh.write('/* IELTS vocabulary manifest v0.4.0 (@Sam). */\n')
         fh.write('window.IELTS_VOCAB_MANIFEST=')
         json.dump(manifest, fh, ensure_ascii=False, separators=(',', ':'))
         fh.write(';\n')

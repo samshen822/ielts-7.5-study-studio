@@ -61,6 +61,19 @@ const idSet = new Set(ids);
 const pathRefs = path.weeks.flatMap((w) => w.days.flatMap((d) => d.refs));
 const missingRefs = [...new Set(pathRefs.filter((id) => !idSet.has(id)))];
 check(missingRefs.length === 0, `52 周任务引用 ID 全部存在（引用 ${pathRefs.length} 次，缺失 ${missingRefs.length}${missingRefs.length ? '：' + missingRefs.slice(0, 10).join(',') : ''}）`);
+/* Coverage: decoupled set/section rotation must schedule every
+   listening and reading question at least once (regression: the old
+   lock-step modulo left 680 questions unreachable). */
+const uniquePathRefs = new Set(pathRefs);
+const listeningCovered = listeningQuestions.filter((q) => uniquePathRefs.has(q.id)).length;
+const readingCovered = readingQuestions.filter((q) => uniquePathRefs.has(q.id)).length;
+check(listeningCovered === 480, `52 周路径听力全覆盖 ${listeningCovered}/480`);
+check(readingCovered === 480, `52 周路径阅读全覆盖 ${readingCovered}/480`);
+const writingCovered = writingTasks.filter((t) => uniquePathRefs.has(t.id)).length;
+const speakingCovered = speaking.filter((q) => uniquePathRefs.has(q.id)).length;
+const foundationCovered = foundationItems.filter((q) => uniquePathRefs.has(q.id)).length;
+check(writingCovered === writingTasks.length && speakingCovered === speaking.length && foundationCovered === foundationItems.length,
+  `52 周路径写/说/基础全覆盖（${writingCovered}/${writingTasks.length}、${speakingCovered}/${speaking.length}、${foundationCovered}/${foundationItems.length}）`);
 
 console.log(`\nQUESTION BANK PASS: listening=${listeningQuestions.length} reading=${readingQuestions.length} writing=${writingTasks.length} speaking=${speaking.length} foundation=${foundationItems.length} total=${all.length}`);
 console.log(`Listening types: ${JSON.stringify(countBy(listeningQuestions, (q) => q.type))}`);
