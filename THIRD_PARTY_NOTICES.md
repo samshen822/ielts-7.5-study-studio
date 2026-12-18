@@ -51,3 +51,26 @@ granted, provided that this copyright notice and the following statements
 appear on all copies, including modifications. Princeton University makes no
 representations about the suitability of this software or database for any
 purpose. It is provided "as is" without express or implied warranty.
+
+## Product ideas only (no code or content copied)
+
+The product concept was informed by looking at other IELTS practice tools,
+including gtiipoi/ielts-practice. No code, questions, wordlists, audio or
+other content from that project (or any GPL-licensed project) is included in
+this repository. All question-bank items, passages, scripts, phrases and
+study materials here were written originally for this project, following
+only the public Cambridge IELTS exam structure, question types, topics and
+band descriptors. They are not Cambridge real exam questions.
+
+## Trademark notice
+
+IELTS is a trademark of its respective owners. IELTS 7.5 Study Studio is an
+independent study tool by Sam Shen (@Sam) and is not affiliated with,
+sponsored by, or endorsed by Cambridge Assessment English, IDP, the British
+Council, or the IELTS partners.
+
+## Project license
+
+Original code and original study materials: Copyright (c) 2026 Sam Shen
+(@Sam), MIT License (see LICENSE). The third-party content above remains
+under its own licenses.
