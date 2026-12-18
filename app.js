@@ -134,11 +134,12 @@
     reading: { src: 'bank-reading.js', globalName: 'IELTS_BANK_READING' },
     writingSpeaking: { src: 'bank-writing-speaking.js', globalName: 'IELTS_BANK_WRITING_SPEAKING' },
     foundation: { src: 'bank-foundation.js', globalName: 'IELTS_BANK_FOUNDATION' },
+    extra: { src: 'bank-extra.js', globalName: 'IELTS_BANK_EXTRA' },
     path: { src: 'bank-path.js', globalName: 'IELTS_BANK_PATH' }
   };
-  const BANK_SKILL_FILES = { listening: ['listening'], reading: ['reading'], writing: ['writingSpeaking'], speaking: ['writingSpeaking'], foundation: ['foundation'] };
+  const BANK_SKILL_FILES = { listening: ['listening', 'extra'], reading: ['reading', 'extra'], writing: ['writingSpeaking'], speaking: ['writingSpeaking'], foundation: ['foundation'] };
   const BANK_ALL_FILES = Object.keys(BANK_SCRIPTS);
-  const BANK_KNOWN_COUNTS = { listening: 480, reading: 480, writing: 104, speaking: 208, foundation: 1560, total: 2832 };
+  const BANK_KNOWN_COUNTS = { listening: 520, reading: 520, writing: 104, speaking: 208, foundation: 1560, total: 2912 };
   const bankGlobal = (name) => {
     const key = BANK_SCRIPTS[name].globalName;
     return (typeof window !== 'undefined' ? window[key] : globalThis[key]) || null;
@@ -154,6 +155,13 @@
   function rebuildBankCatalog() {
     BANK_LISTENING = bankGlobal('listening') || { sets: [] };
     BANK_READING = bankGlobal('reading') || { sets: [] };
+    const extraBank = bankGlobal('extra');
+    if (extraBank && extraBank.listeningSet && !(BANK_LISTENING.sets || []).some((x) => x.set === 13)) {
+      BANK_LISTENING = { ...BANK_LISTENING, sets: [...(BANK_LISTENING.sets || []), extraBank.listeningSet] };
+    }
+    if (extraBank && extraBank.readingSet && !(BANK_READING.sets || []).some((x) => x.set === 13)) {
+      BANK_READING = { ...BANK_READING, sets: [...(BANK_READING.sets || []), extraBank.readingSet] };
+    }
     BANK_WS = bankGlobal('writingSpeaking') || { writingTasks: {}, speaking: [] };
     BANK_FOUNDATION = bankGlobal('foundation') || { items: [] };
     BANK_PATH = bankGlobal('path') || { weeks: [], phases: [], disclaimer: '' };
@@ -333,7 +341,7 @@
     return {startedAt:practiceTimer?practiceTimer.startedAt:endedAt,endedAt,durationSec:practiceElapsedSec()};
   }
 
-  /* v0.5.0 core learning loop (@Sam): weakness profile -> daily queue
+  /* v0.6.0 core learning loop (@Sam): weakness profile -> daily queue
      -> wrong-answer resolution + vocab seeds -> milestone gap. */
   const TYPE_LABELS={'form-completion':'表格填空','table-completion':'表格填空','sentence-completion':'句子填空','notes-completion':'笔记填空','multiple-choice':'多项选择','matching':'信息匹配','matching-information':'信息匹配','matching-headings':'段落标题匹配','map-labelling':'地图标注','summary-completion':'摘要填空','flow-chart-completion':'流程图填空','true-false-not-given':'判断题 T/F/NG','gap-fill':'填空','speaking':'口语','writing':'写作'};
   const typeLabel=(t)=>TYPE_LABELS[t]||t||'综合题型';
@@ -553,7 +561,7 @@
   function exportStudyTools(){const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),reviewQueue,vocabDeck},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ielts-personal-review.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify('复习数据备份已导出')}
   function recordMissed(q,reason,details={}){
     const itemSkill=details.skill||skill;
-    // v0.5.0 单词联动：错题生词入单词复习 seeds，词库加载后自动进错词本。
+    // v0.6.0 单词联动：错题生词入单词复习 seeds，词库加载后自动进错词本。
     if(Core&&q&&q.id){
       const seeds=Core.extractVocabSeeds(q,{correctAnswer:details.correctAnswer||q.answer});
       if(seeds.length){

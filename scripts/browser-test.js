@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 /* Bank files are concatenated here to simulate app.js's lazy loader having
  * fetched them; index.html itself must NOT load them synchronously. */
-const app=['storage.js','core-loop.js','bank-listening.js','bank-reading.js','bank-writing-speaking.js','bank-foundation.js','bank-path.js','app.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
+const app=['storage.js','core-loop.js','bank-listening.js','bank-reading.js','bank-writing-speaking.js','bank-foundation.js','bank-path.js','bank-extra.js','app.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
 const indexHtml=fs.readFileSync('index.html','utf8');
 const elements=new Map();
 class El {
@@ -114,14 +114,14 @@ assert(get('speech-transcribe-status').textContent.includes('还没有录音'),'
 assert(get('speech-feedback').innerHTML.includes('speech-save-review'),'口语评价可保存到错题复盘');
 
 nav.find(x=>x.dataset.page==='bank').click();
-assert(get('bank-total').textContent.includes('2,832'),'完整题库总量 2832 项');
-assert(get('bank-summary').innerHTML.includes('480')&&get('bank-summary').innerHTML.includes('1,560'),'题库汇总显示听读480与基础1560');
+assert(get('bank-total').textContent.includes('2,912'),'完整题库总量 2912 项');
+assert(get('bank-summary').innerHTML.includes('520')&&get('bank-summary').innerHTML.includes('1,560'),'题库汇总显示听读520与基础1560');
 assert(get('path-panel').innerHTML.includes('52 周成长路径')&&get('path-panel').innerHTML.includes('W1'),'52周路径渲染当前周');
 assert(get('diagnostic-panel').innerHTML.includes('入站诊断'),'入站诊断渲染');
 get('diag-listening').value='32';get('diag-reading').value='33';get('diag-writing').value='7';get('diag-speaking').value='7';get('diag-save').click();
 assert(get('diag-result').textContent.includes('预计 Overall 7.5')||get('toast').textContent.includes('预计 Overall'),'诊断原始分换算Band并估算Overall');
 get('bank-skill').value='listening';get('bank-skill').listeners.input();
-assert(get('bank-result-count').textContent.includes('480'),'题库按科目筛选听力480题');
+assert(get('bank-result-count').textContent.includes('520'),'题库按科目筛选听力520题');
 get('start-listening-set').click();
 assert(get('question-count').textContent.includes('Set 1')&&get('question-count').textContent.includes('第 1/40 题'),'开始听力完整套题显示进度');
 get('next-question').click();
@@ -129,6 +129,6 @@ assert(get('question-count').textContent.includes('第 2/40 题'),'套题下一�
 skills.find(x=>x.dataset.skill==='foundation').click();
 assert(get('question-meta').textContent.includes('基础训练'),'基础训练可进入练习');
 
-assert(app.includes('renderVocabPage')&&app.includes('vocab:vocabState')&&app.includes('IELTSVocabHost'),'v0.5.0 单词模块接入统一状态与懒加载');
+assert(app.includes('renderVocabPage')&&app.includes('vocab:vocabState')&&app.includes('IELTSVocabHost'),'v0.6.0 单词模块接入统一状态与懒加载');
 assert(!/<script src="bank-[^"]+"><\/script>/.test(indexHtml)&&indexHtml.indexOf('src="storage.js"')<indexHtml.indexOf('src="core-loop.js"')&&indexHtml.indexOf('src="core-loop.js"')<indexHtml.indexOf('src="app.js"'),'首屏不含题库同步脚本且 storage 在 app 之前');
 assert(indexHtml.includes('viewport-fit=cover')&&indexHtml.includes('id="sw-update-banner"')&&indexHtml.includes('id="offline-pack"'),'移动端 viewport-fit 与 PWA 更新横幅/离线包入口存在');

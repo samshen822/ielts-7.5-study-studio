@@ -1,6 +1,6 @@
 # 向 7.5 进发 · IELTS 7.5 Study Studio
 
-**版本 v0.5.0（package 0.5.0） · 作者 @Sam**
+**版本 v0.6.0（package 0.6.0） · 作者 @Sam**
 
 一款中文、响应式、无需账号或付费 API 的雅思备考 Web 应用（PWA）。包含学习总览、12 个月计划与打卡、阅读/听力/写作/口语练习、8,008 词单词模块与短句连读训练、练习记录统计分析、错题复盘、个人词卡，以及完整 JSON 备份导出/导入恢复。全部状态落库于本机浏览器，不上传服务器。
 
@@ -12,14 +12,23 @@
 | --- | --- |
 | 学习总览 | 本周练习分钟/次数、连续学习天数、到期错题数（突出提醒）、目标分数演算 |
 | 学习计划 | 12 个月四阶段路线图、逐月目标与过关自查、阶段周模板、逐日打卡 |
-| 52周题库 | 入站诊断定起始周；52 周四阶段路径（每周 6 天、任务链接具体题目 ID、打卡落库、每 4 周里程碑）；完整题库筛选/搜索（科目/套题/Section/Passage/Task/Part/题型/难度/话题/周次/状态）；听力 12 套 480 题、阅读 12 套 480 题、写作 104 任务、口语 208 题、基础训练 1,560 项；套题进度/得分与原始分→Band 估算、薄弱项推荐 |
-| 单词 | 8,008 个雅思相关词条（lemma 去重、52 周映射、每天 22 个新词）；每词含 IPA、词性、中文核心义、英文释义、搭配、短例句与记忆钩子；今日新词/到期复习/错词本/收藏难词、闪卡、四选一、听音拼写、例句填空、四档熟悉度 SRS（当天/1/3/7/14/30/60 天）；中英文搜索与话题/难度/周次/状态筛选；2,040 短句与 1,895 条带连读标记（‿ 标记、弱读灰显、慢速/常速 TTS、跟读计时、听写填空） |
+| 52周题库 | 入站诊断定起始周；52 周四阶段路径（每周 6 天、任务链接具体题目 ID、打卡落库、每 4 周里程碑）；完整题库筛选/搜索（科目/套题/Section/Passage/Task/Part/题型/难度/话题/周次/状态）；听力 13 套 520 题、阅读 13 套 520 题、写作 104 任务、口语 208 题、基础训练 1,560 项；套题进度/得分与原始分→Band 估算、薄弱项推荐 |
+| 单词 | 8,008 个雅思相关词条（lemma 去重、52 周映射、每天 22 个新词）；每词含 IPA、词性、中文核心义；英文释义覆盖 100.0%、搭配 85.9%、短例句 82.6%、记忆钩子 82.7%（Level 1–3 搭配/例句全覆盖）；今日新词/到期复习/错词本/收藏难词、闪卡、四选一、听音拼写、例句填空、四档熟悉度 SRS（当天/1/3/7/14/30/60 天）；中英文搜索与话题/难度/周次/状态筛选；2,890 短句（17 个话题全覆盖）与 2,705 条带连读标记（‿ 标记、弱读灰显、慢速/常速 TTS、跟读计时、听写填空） |
 | 练习中心 | 剑桥雅思风格原创题（非真题）：听力 Section 1–4、阅读 Passage 1–3、写作 Task 1/2、口语 Part 1/2/3、基础训练（词汇/同义替换/语法/长难句）；自有 Cambridge IELTS 音频伴练、写作计时草稿、听力朗读、口语录音/本地转写/语法评价；做题判断+解题思路+下一道；每次练习自动记录时间与用时 |
 | 学习记录 | 总览统计（累计分钟/次数/活跃天/作答正确率）、按能力/关键词/日期筛选记录、近 84 天练习热力图、近 14 天趋势、错题与正确率分析、成就与本周分钟目标 |
 | 错题本与词卡 | **答错自动进错题本并置顶/高亮**：记录错因、我的答案、正确答案、错误次数、首次/最近错误时间；重复错加重优先级；按 1/3/7/14/30 天间隔复习，到期标红；可重做、标记已复习/掌握。个人词汇卡与简易间隔复习 |
 | 提醒 | 应用内提醒横幅与提醒中心：每日练习提醒时间、错题到期、连续学习、每周目标未达；设置落库；可选浏览器 Notification 授权，无权限降级应用内提醒。静态 PWA 无后台推送，打开应用时检查提醒，不能保证关掉应用后准时推送 |
 | 数据备份 | 完整 JSON 导出（含版本、作者、数量清单与完整性校验和）；导入恢复前校验，损坏/篡改/不兼容文件拒绝导入 |
 | PWA | manifest、图标、Service Worker 离线缓存、安装入口；桌面侧栏与手机底部导航 |
+
+## v0.6.0 更新：更全覆盖
+
+- **词库补全（原创逐条补写，非模板生成）**：审计 8,008 词后补齐 2,400 个目标词条的缺失字段——新增搭配 1,951、例句 2,278、英文释义 72、记忆钩子 1,278。覆盖率：搭配 61.5%→85.9%、例句 54.2%→82.6%、钩子 66.8%→82.7%、英文释义 99.1%→100.0%、IPA 100%；Level 1–3 基础词（3,736 词）搭配与例句 100% 全覆盖。剩余缺口主要在 Level 5 高阶词，宁空不教错。
+- **短句补齐缺失话题**：新增 daily / emotion / science / thinking / work 五个话题（此前短句只有 12/17 个话题），每话题 170 条，短句 2,040→2,890 条（口语/学术各 1,445），连读标记 1,895→2,705 条，现覆盖全部 17 个词库话题。
+- **覆盖审计入测试**：新增 `scripts/coverage-test.js` 并接入 `npm test`，程序化核验词库字段覆盖率、Level 1–3 全覆盖、短句话题/连读、听力 11 种题型、阅读 11 种题型、写作 13 种题型、口语 Part 1/2/3、基础四类与 52 周路径 2,912/2,912 全覆盖，覆盖率回退即测试失败。
+- **补齐缺失题型（新增 Set 13）**：听力新增第 13 套 40 题（short-answer、diagram-labelling、map-labelling、form/matching/multiple-choice/sentence-completion），阅读新增第 13 套 40 题（yes-no-not-given、matching sentence endings、matching features、short-answer、TFNG、matching headings、summary、multiple-choice），全部原创、证据/定位句可核实；题库总量 2,832→2,912（听力 520、阅读 520、写作 104、口语 208、基础 1,560），52 周路径 W49–52 排入 Set 13，路径全覆盖 2,912/2,912。
+- **版权与许可**：新增 LICENSE（MIT，Copyright © 2026 Sam Shen (@Sam)）、页脚与 meta 版权行、README 版权与开源许可一节，第三方声明补齐原创/商标说明。
+- 状态落库（IndexedDB）、练习计时、提醒、错题间隔复习与备份格式不变，旧数据兼容；Service Worker 静态缓存升 v23。
 
 ## v0.5.0 更新：核心学习闭环
 
@@ -81,7 +90,7 @@
 
 - E2E 断言改为轮询等待异步渲染、落库、toast 与状态文案，消除时序脆弱点（断言强度不变）。
 
-## 数据落库说明（v0.5.0）
+## 数据落库说明（v0.6.0）
 
 - **主存储 IndexedDB**：数据库 `ielts-7.5-study-studio`，统一保存学习计划与打卡、练习记录、答题尝试与正确率、错题、词卡、Cambridge 答题卡、写作草稿与考试类型、当前练习位置（能力/题号/听力模式/写作任务）、每次练习的开始/结束时间与用时、错题间隔复习状态、单词学习状态（卡片/每日进度/连续天数）、提醒设置与本周目标等全部状态。IndexedDB 打开/读写带超时，超时自动降级 localStorage 并更新状态文案，不会长期卡在“正在打开本地数据库…”。
 - **localStorage 同步缓存/降级**：每次保存只同步写入一份统一缓存（旧版拆分镜像自动清理）；IndexedDB 不可用或写入失败时自动降级为 localStorage 保存，页面侧栏与学习记录页显示落库状态与最后保存时间。
@@ -119,12 +128,13 @@ npm test
 ## 项目结构
 
 ```text
-index.html                 应用页面（v0.5.0 · 作者 @Sam）
+index.html                 应用页面（v0.6.0 · 作者 @Sam）
 styles.css                 响应式样式
 storage.js                 IndexedDB 落库、迁移、备份校验与统计逻辑
-core-loop.js               核心闭环纯函数（弱项/组卷/里程碑/生词提取，v0.5.0）
+core-loop.js               核心闭环纯函数（弱项/组卷/里程碑/生词提取，v0.6.0）
 app.js                     页面交互、题库筛选、52 周路径与诊断
 bank-listening.js          听力 12 套 480 题原创题库
+bank-extra.js              v0.6.0 听力/阅读 Set 13 各 40 题（补齐缺失题型）
 bank-reading.js            阅读 12 套 480 题原创题库
 bank-writing-speaking.js   写作 104 任务 + 口语 208 题
 bank-foundation.js         基础训练 1,560 项
@@ -134,7 +144,7 @@ vocab-manifest.js          词库清单（8,008 词，打开单词页才加载�
 vocab-data-1..8.js         词库分片（压缩字段）
 vocab-phrases.js           短句与连读训练数据
 THIRD_PARTY_NOTICES.md     词表来源与许可
-manifest.webmanifest       PWA 元数据（version 0.5.0 / author @Sam）
+manifest.webmanifest       PWA 元数据（version 0.6.0 / author @Sam）
 service-worker.js          离线缓存
 scripts/run-tests.js       npm test 入口（顺序跑各步，失败尾部打 ::error:: annotation）
 scripts/core-loop-test.js  核心闭环单元测试（弱项/组卷/里程碑/生词）
@@ -193,3 +203,10 @@ scripts/e2e-test.js        Playwright Chromium 全局浏览器 E2E
 练习中心 → 写作可切换 Academic 或 General Training；Academic 与 General Training 合计 104 个原创任务（Task 1/2 各 52，覆盖全部常见题型，各带提纲、关键表达、评分要点与自检清单）。单任务建议时长分别为 20/40 分钟，也可选完整 60 分钟模拟；最低字数提示分别为 150/250 词。草稿按任务自动落库于本机 IndexedDB，可自检、暂停/重置计时及导出 `.txt`；应用不自动评分/批改，字数提示不保证分数。官方说明 Writing 两个任务都必须完成、Task 2 权重为 Task 1 两倍，Task 1 大约 20 分钟且至少 150 词、Task 2 大约 40 分钟且至少 250 词。不同 Task 1 和不同考试类型要求不一样，请以题目为准。
 
 以上新增题目均为原创模拟，不是 Cambridge/IELTS 真题；官方格式参考：[IELTS Listening](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-listening)、[IELTS Academic Writing](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-writing)。
+
+## 版权与开源许可
+
+- **Copyright © 2026 Sam Shen (@Sam)**。本项目原创代码与原创学习材料以 **MIT License** 开源，见 [LICENSE](LICENSE)。
+- 题库与材料均为原创：只参考 Cambridge IELTS 的公开考试结构、题型、话题与评分标准，**不是剑桥真题**，未复制任何真题原文、音频或答案；借鉴其他练习工具仅限产品思路，未复制其代码、题目、词表或素材。
+- 词库中部分内容改编自第三方来源（Word Atlas CC BY 4.0、ECDICT / Collins star vocabulary MIT、Princeton WordNet），各自保留原许可，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，不因本项目 MIT 许可而改变。
+- IELTS 是其权利人的商标。本站为 Sam Shen (@Sam) 的独立备考工具，与 Cambridge Assessment English、IDP、British Council 及 IELTS 合作方无隶属、赞助或背书关系。

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.5.0 — vocabulary module (author: @Sam).
+ * IELTS 7.5 Study Studio v0.6.0 — vocabulary module (author: @Sam).
  *
  * Integration contract (main app):
  *   1. Load the manifest first:  window.IELTS_VOCAB_MANIFEST =
@@ -53,7 +53,7 @@
  *     daily: { 'YYYY-MM-DD': {new, review, correct, wrong} },
  *     streak, lastStudyDate ('YYYY-MM-DD'|null),
  *     settings: { newPerDay: 22 },
- *     seeds: [{word, topic, sourceId, addedAt}] }  // v0.5.0 wrong-answer
+ *     seeds: [{word, topic, sourceId, addedAt}] }  // v0.6.0 wrong-answer
  *   seeds are consumed into due wrong-book cards once shards load.
  *   correct/wrong counters are per answered step (choice / spelling / cloze);
  *   daily.new / daily.review count cards completed (rated) that day.
@@ -562,7 +562,7 @@
     schedulePhraseRender();
   }
 
-  /* ---------------- wrong-answer seeds & topic packs (v0.5.0) -------- */
+  /* ---------------- wrong-answer seeds & topic packs (v0.6.0) -------- */
   // Seeds arrive from missed questions (app.js) before the lexicon is
   // loaded, keyed by lemma. Once shards land, matched seeds become due
   // wrong-book cards so they enter today's queue; unmatched seeds stay

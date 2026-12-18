@@ -25,7 +25,7 @@
  */
 'use strict';
 
-const STATIC_CACHE = 'ielts-prep-static-v22';
+const STATIC_CACHE = 'ielts-prep-static-v23';
 const VOCAB_CACHE = 'ielts-prep-vocab-v1';
 const RUNTIME_CACHE = 'ielts-prep-runtime-v1';
 const KEEP_CACHES = [STATIC_CACHE, VOCAB_CACHE, RUNTIME_CACHE];
@@ -67,6 +67,7 @@ const OFFLINE_PACK = [
   './bank-writing-speaking.js',
   './bank-foundation.js',
   './bank-path.js',
+  './bank-extra.js',
 ];
 
 function isVocabShard(pathname) {
