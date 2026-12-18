@@ -31,12 +31,22 @@
      12x3 reading passages (480 questions); later weeks are review repeats.
      Coverage is asserted in scripts/path-coverage-test.js. */
   const listeningRefs = (week) => {
+    if (week >= 49) { // v0.6.0 Set 13 (missing-type coverage) in W49-52
+      const section = week - 48;
+      return Array.from({ length: 10 }, (_, i) => `L-S13-Q${pad((section - 1) * 10 + i + 1)}`);
+    }
     const index = week - 1;
     const section = (index % 4) + 1;
     const set = (Math.floor(index / 4) % 12) + 1;
     return Array.from({ length: 10 }, (_, i) => `L-S${pad(set)}-Q${pad((section - 1) * 10 + i + 1)}`);
   };
   const readingRefs = (week) => {
+    if (week >= 49 && week <= 51) { // v0.6.0 Set 13 passages in W49-51
+      const passage = week - 48;
+      const start = passage === 1 ? 1 : passage === 2 ? 14 : 27;
+      const count = passage === 3 ? 14 : 13;
+      return Array.from({ length: count }, (_, i) => `R-S13-Q${pad(start + i)}`);
+    }
     const index = week - 1;
     const passage = (index % 3) + 1;
     const set = (Math.floor(index / 3) % 12) + 1;
@@ -88,7 +98,7 @@
     };
   });
   const api = {
-    version: '0.2.0',
+    version: '0.6.0',
     disclaimer: '52 周路径提供支持一年冲刺 Band 7.5 的训练量与顺序，不承诺任何人必达；实际进度取决于起点、投入、反馈质量与考试状态。',
     phases: phases.map((p) => ({ name: p.name, weeks: p.weeks, focus: p.focus, band: p.band })),
     weeks

@@ -9,6 +9,7 @@ const listening = require('../bank-listening.js');
 const reading = require('../bank-reading.js');
 const writingSpeaking = require('../bank-writing-speaking.js');
 const foundation = require('../bank-foundation.js');
+const extra = require('../bank-extra.js');
 
 function check(condition, message) {
   assert.ok(condition, message);
@@ -18,9 +19,9 @@ function check(condition, message) {
 const refs = path.weeks.flatMap((w) => w.days.flatMap((d) => d.refs));
 const uniqueRefs = new Set(refs);
 
-const listeningIds = listening.sets.flatMap((set) =>
+const listeningIds = [...listening.sets, extra.listeningSet].flatMap((set) =>
   set.sections.flatMap((section) => section.questions.map((q) => q.id)));
-const readingIds = reading.sets.flatMap((set) =>
+const readingIds = [...reading.sets, extra.readingSet].flatMap((set) =>
   set.passages.flatMap((passage) => passage.questions.map((q) => q.id)));
 const writingIds = Object.values(writingSpeaking.writingTasks).map((t) => t.id);
 const speakingIds = writingSpeaking.speaking.map((q) => q.id);
@@ -38,8 +39,8 @@ check(path.weeks.length === 52 && path.weeks.every((w) => w.days.length === 6),
   '52 周路径每周 6 天');
 const listeningCovered = coverage('听力', listeningIds);
 const readingCovered = coverage('阅读', readingIds);
-check(listeningCovered === 480 && readingCovered === 480,
-  `听力/阅读覆盖率均为 480/480（${listeningCovered}/${readingCovered}）`);
+check(listeningCovered === 520 && readingCovered === 520,
+  `听力/阅读覆盖率均为 520/520（${listeningCovered}/${readingCovered}）`);
 coverage('写作', writingIds);
 coverage('口语', speakingIds);
 coverage('基础训练', foundationIds);
@@ -49,4 +50,4 @@ const unknownRefs = [...uniqueRefs].filter((id) => !allIds.has(id));
 check(unknownRefs.length === 0,
   `路径引用 ID 全部存在于题库（唯一引用 ${uniqueRefs.size}，未知 ${unknownRefs.length}）`);
 
-console.log(`\nPATH COVERAGE PASS: listening=${listeningCovered}/480 reading=${readingCovered}/480 uniqueRefs=${uniqueRefs.size} totalRefs=${refs.length}`);
+console.log(`\nPATH COVERAGE PASS: listening=${listeningCovered}/520 reading=${readingCovered}/520 uniqueRefs=${uniqueRefs.size} totalRefs=${refs.length}`);

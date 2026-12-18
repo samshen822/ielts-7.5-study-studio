@@ -1,5 +1,5 @@
 'use strict';
-/* v0.5.0 core-loop tests (@Sam): weakness profile, daily queue assembly,
+/* v0.6.0 core-loop tests (@Sam): weakness profile, daily queue assembly,
    milestone Band gap, wrong-answer vocab seeds. Pure functions only. */
 const assert = require('node:assert');
 const Core = require('../core-loop.js');
@@ -144,7 +144,7 @@ check('storage：dailyQueue 与 vocab seeds 落库/备份往返', () => {
     { word: '坏词', topic: 'education', sourceId: 'F2', addedAt: '' }
   ];
   const backup = Store.makeBackup(state, '2026-12-07T03:00:00.000Z');
-  assert.strictEqual(backup.version, '0.5.0');
+  assert.strictEqual(backup.version, '0.6.0');
   assert.strictEqual(backup.counts.vocabSeeds, 1);
   const parsed = Store.parseBackup(JSON.stringify(backup));
   assert.strictEqual(parsed.path.dailyQueue.items.length, 2);

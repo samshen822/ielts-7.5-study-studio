@@ -1,5 +1,5 @@
 'use strict';
-/* v0.5.0 test runner (@Sam): run each test step sequentially with live output.
+/* v0.6.0 test runner (@Sam): run each test step sequentially with live output.
    On failure, emit ONE GitHub Actions ::error:: annotation (multi-line via
    %0A) with the step name, deduplicated key lines (FAIL/Error, Playwright
    locator / waiting-for / not-enabled / strict-mode / timeout / stack
@@ -22,6 +22,7 @@ const steps = [
   ['syntax bank-writing-speaking.js', ['--check', 'bank-writing-speaking.js']],
   ['syntax bank-foundation.js', ['--check', 'bank-foundation.js']],
   ['syntax bank-path.js', ['--check', 'bank-path.js']],
+  ['syntax bank-extra.js', ['--check', 'bank-extra.js']],
   ['syntax vocab.js', ['--check', 'vocab.js']],
   ['syntax vocab-manifest.js', ['--check', 'vocab-manifest.js']],
   ['syntax vocab-phrases.js', ['--check', 'vocab-phrases.js']],

@@ -1,5 +1,5 @@
 'use strict';
-/* IELTS 7.5 Study Studio v0.5.0 — core learning loop (@Sam).
+/* IELTS 7.5 Study Studio v0.6.0 — core learning loop (@Sam).
  *
  * Pure, dependency-free helpers shared by app.js and Node tests:
  *   diagnostic/attempts -> weakness profile -> daily queue assembly
@@ -406,7 +406,7 @@
   }
 
   const api = {
-    version: '0.5.0',
+    version: '0.6.0',
     broadTopic, topicLabel, vocabTopicFor,
     analyzeWeakness, buildDailyQueue, latestAttempts,
     milestoneTargetOverall, milestoneGap, extractVocabSeeds
