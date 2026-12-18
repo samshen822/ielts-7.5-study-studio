@@ -1,4 +1,4 @@
-/* v0.4.0 vocabulary bank validation (@Sam). */
+/* v0.6.0 vocabulary bank validation (@Sam). */
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -41,7 +41,7 @@ for (const e of entries) {
   assert(e.week >= 1 && e.week <= 52, `${e.id} week`);
   const stem = e.w.toLowerCase().replace(/[^a-z'-]/g, '');
   const ex = e.ex.toLowerCase();
-  const irregular = {draw:'drew',get:'got',make:'made',shine:'shone',fight:'fought',steal:'stole',sink:'sank',blow:'blew',swing:'swung',dig:'dug',lead:'led',spy:'spied',cling:'clung'};
+  const irregular = {draw:'drew',get:'got',make:'made',shine:'shone',fight:'fought',steal:'stole',sink:'sank',blow:'blew',swing:'swung',dig:'dug',lead:'led',spy:'spied',cling:'clung',overcome:'overcame',withhold:'withheld',weep:'wept',underwrite:'underwrote'};
   if (e.ex) {
     assert(ex.includes(stem) || ex.includes(stem.replace(/e$/, '')) || ex.includes(stem.slice(0, Math.max(3, stem.length - 2))) || (irregular[stem] && ex.includes(irregular[stem])),
       `${e.id} example contains target or a reasonable form`);
@@ -107,4 +107,4 @@ const headingQs = readingQs.filter((q) => q.type === 'matching-headings');
 assert(headingQs.every((q) => q.choices.length >= 9 && q.choices.includes(q.answer)),
   'matching-headings has distractor headings beyond the seven paragraph headings');
 
-console.log(`PASS v0.4.0 词库 ${entries.length} 词 / 短句 ${phrases.length} / 连读 ${linked.length} / 52周映射`);
+console.log(`PASS v0.6.0 词库 ${entries.length} 词 / 短句 ${phrases.length} / 连读 ${linked.length} / 52周映射`);

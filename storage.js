@@ -1,6 +1,6 @@
 'use strict';
 /*
- * IELTS 7.5 Study Studio v0.5.0 — local persistence layer (author: @Sam).
+ * IELTS 7.5 Study Studio v0.6.0 — local persistence layer (author: @Sam).
  * IndexedDB is the primary store; localStorage holds ONE synchronous cache
  * copy (CACHE_KEY) as fallback / migration source for pre-v0.1 data.
  * Legacy split mirrors are read for migration but no longer written, so a
@@ -12,7 +12,7 @@
  */
 (function (global) {
   const APP_ID = 'ielts-7.5-study-studio';
-  const APP_VERSION = '0.5.0';
+  const APP_VERSION = '0.6.0';
   const SCHEMA_VERSION = 1;
   const DB_NAME = 'ielts-7.5-study-studio';
   const DB_VERSION = 1;
@@ -149,7 +149,7 @@
     }
     return daily;
   }
-  // Wrong-answer vocabulary seeds (v0.5.0): words extracted from missed
+  // Wrong-answer vocabulary seeds (v0.6.0): words extracted from missed
   // questions, consumed by vocab.js once the lexicon shards load. Kept
   // in unified state so they survive reloads and ride along in backups.
   function normalizeVocabSeeds(raw) {
@@ -367,7 +367,7 @@
     return out;
   }
 
-  // Daily queue (v0.5.0): today's assembled task list with per-item
+  // Daily queue (v0.6.0): today's assembled task list with per-item
   // status, so a queue run survives reloads and resumes where it stopped.
   function normalizeDailyQueue(raw) {
     if (!isObj(raw) || !Array.isArray(raw.items)) return null;
